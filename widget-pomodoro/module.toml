@@ -1,6 +1,6 @@
 id = "widget-pomodoro"
 name = "Pomodoro Timer"
-version = "2.0.0"
+version = "2.0.1"
 description = "Keyboard-standalone Pomodoro focus timer that emits a celebratory surface impulse when a session completes"
 author = "Keyglass"
 category = "widget"
@@ -15,7 +15,7 @@ homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-po
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
 discord_url = "https://discord.gg/keyglass"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "v2.0.1: Sharper session progress pill and verified registry update flow."
 
 [top_bar]
 supported_spans = [0.5, 1.0]
