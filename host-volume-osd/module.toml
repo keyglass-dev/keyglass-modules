@@ -2,7 +2,7 @@ id = "host-volume-osd"
 name = "macOS Volume HUD"
 version = "2.0.0"
 description = "Watches macOS system volume and mute in real time via CoreAudio (zero subprocess overhead) and shows a live meter pill via `ui/toast`"
-author = "OpenFlux"
+author = "Keyglass"
 category = "host_service"
 tags = ["host-service", "audio", "volume", "osd", "toast"]
 depends = [{ role = "osd_toast" }]
@@ -10,6 +10,13 @@ stages = []
 host_requirement = "required"
 slot_capable = false
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/host-volume-osd"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 host = "host/volume_watcher.py"

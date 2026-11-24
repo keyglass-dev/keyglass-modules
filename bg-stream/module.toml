@@ -2,13 +2,20 @@ id = "bg-stream"
 name = "Live Stream Background"
 version = "2.0.0"
 description = "Streams live YouTube, Twitch, HLS, or RTSP video onto your keyboard background (100% transparent when idle/offline so your normal background plays underneath!)"
-author = "OpenFlux"
+author = "Keyglass"
 category = "background"
 tags = ["background", "video", "stream", "youtube", "twitch", "rtsp"]
 stages = ["background"]
 host_requirement = "required"
 slot_capable = false
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/bg-stream"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 script = "script.lua"

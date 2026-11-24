@@ -12,6 +12,12 @@ host_requirement = "required"
 slot_capable = false
 stackable = true
 
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/streamdeck-bridge"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
+
 [ui]
 top_tab = false
 builtin_view = "streamdeck"

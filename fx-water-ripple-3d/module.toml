@@ -2,13 +2,20 @@ id = "fx-water-ripple-3d"
 name = "3D Water Ripple"
 version = "2.1.0"
 description = "Refracts live video and backgrounds with a 60 Hz viscosity-damped water simulation (Ripple per key or Gentle Swell per key) and warm sunlit glints"
-author = "OpenFlux"
+author = "Keyglass"
 category = "effect"
 tags = ["key-press", "3d", "water", "refraction", "ripple", "visual"]
 stages = ["distortion"]
 host_requirement = "none"
 slot_capable = false
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/fx-water-ripple-3d"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 script = "script.lua"

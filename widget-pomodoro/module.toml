@@ -2,13 +2,20 @@ id = "widget-pomodoro"
 name = "Pomodoro Timer"
 version = "2.0.0"
 description = "Keyboard-standalone Pomodoro focus timer that emits a celebratory surface impulse when a session completes"
-author = "OpenFlux"
+author = "Keyglass"
 category = "widget"
 tags = ["timer", "pomodoro", "productivity", "standalone", "top-bar"]
 stages = ["tile"]
 host_requirement = "none"
 slot_capable = true
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-pomodoro"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [top_bar]
 supported_spans = [0.5, 1.0]

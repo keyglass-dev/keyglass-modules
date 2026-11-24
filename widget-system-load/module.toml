@@ -2,13 +2,20 @@ id = "widget-system-load"
 name = "System Load Widget"
 version = "2.0.0"
 description = "Hybrid CPU, RAM, and GPU telemetry bar that gracefully shows standalone status when host disconnects"
-author = "OpenFlux"
+author = "Keyglass"
 category = "widget"
 tags = ["system", "cpu", "gpu", "ram", "network", "telemetry", "top-bar"]
 stages = ["tile"]
 host_requirement = "optional"
 slot_capable = true
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-system-load"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [top_bar]
 supported_spans = [0.5, 1.0, 2.0]

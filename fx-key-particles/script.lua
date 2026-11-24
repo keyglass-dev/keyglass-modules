@@ -50,11 +50,11 @@ function on_update(_, now_ms)
   local budget = 4
   for _, key in pairs(held_keys) do
     if not key.next_burst_ms then
-      key.next_burst_ms = now_ms + math.random(620, 820)
+      key.next_burst_ms = now_ms + 350
     elseif now_ms >= key.next_burst_ms and budget > 0 then
       table.insert(pending_bursts, key)
       budget = budget - 1
-      key.next_burst_ms = now_ms + math.random(620, 820)
+      key.next_burst_ms = now_ms + math.random(425, 500)
     end
   end
 end

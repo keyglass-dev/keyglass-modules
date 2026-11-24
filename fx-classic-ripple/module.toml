@@ -2,13 +2,20 @@ id = "fx-classic-ripple"
 name = "Classic 2D Ripple"
 version = "2.0.0"
 description = "Classic v1 expanding 2D line ripple across the keyboard (now stackable)"
-author = "OpenFlux"
+author = "Keyglass"
 category = "effect"
 tags = ["key-press", "classic", "ripple", "visual"]
 stages = ["under_key"]
 host_requirement = "none"
 slot_capable = false
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/fx-classic-ripple"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 script = "script.lua"

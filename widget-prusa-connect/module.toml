@@ -2,13 +2,20 @@ id = "widget-prusa-connect"
 name = "Prusa Connect"
 version = "2.0.0"
 description = "Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while holding a key"
-author = "OpenFlux"
+author = "Keyglass"
 category = "widget"
 tags = ["3d-printer", "prusa", "camera", "telemetry", "rtsp", "top-bar"]
 stages = ["background", "tile", "world_overlay"]
 host_requirement = "required"
 slot_capable = true
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-prusa-connect"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [top_bar]
 supported_spans = [0.5, 1.0, 2.0]

@@ -2,13 +2,20 @@ id = "companion-idle-pet"
 name = "Idle Pet Companion"
 version = "2.0.0"
 description = "Lives in a top-bar slot, swipes at upper-row typing, gets startled by ripples, and climbs onto keys when idle—sending surface impulses on every paw landing"
-author = "OpenFlux"
+author = "Keyglass"
 category = "companion"
 tags = ["pet", "cat", "companion", "mario", "interactive"]
 stages = ["tile", "world_overlay"]
 host_requirement = "none"
 slot_capable = true
 stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/companion-idle-pet"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 script = "script.lua"

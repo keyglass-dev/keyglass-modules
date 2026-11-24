@@ -2,13 +2,20 @@ id = "bg-aurora-shader"
 name = "Aurora Velvet Shader"
 version = "2.0.0"
 description = "Animated bioluminescent aurora background shader designed to showcase 3D water refraction"
-author = "OpenFlux"
+author = "Keyglass"
 category = "background"
 tags = ["background", "shader", "glsl", "animated"]
 stages = ["background"]
 host_requirement = "none"
 slot_capable = false
 stackable = false
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/bg-aurora-shader"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Initial standalone Keyglass v2 release."
 
 [entrypoints]
 script = "script.lua"
