@@ -1,0 +1,36 @@
+id = "wow-key-faces"
+name = "WoW Key Faces"
+version = "0.1.0"
+description = "Show your imported World of Warcraft spell and item icons on the keys they are already bound to"
+author = "Keyglass"
+category = "effect"
+tags = ["wow", "game", "keycaps"]
+stages = ["under_key"]
+host_requirement = "required"
+slot_capable = false
+stackable = true
+
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/wow-key-faces"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "Import existing Myslot bindings as app-scoped, modifier-aware key faces."
+
+[ui]
+builtin_view = "binding-import"
+
+[entrypoints]
+script = "script.lua"
+
+[channels]
+subscribes = ["host/app/active", "host/connection", "profiles/active"]
+publishes = ["keys/providers/wow-key-faces"]
+
+[[settings]]
+key = "visibility"
+label = "Show spell and item faces"
+description = "By default, show faces only in WoW. Set a different value in a profile to control faces whenever that profile is active, even if you pin it manually."
+kind = "select"
+options = ["When WoW is focused", "Always show", "Hide"]
+default = "When WoW is focused"

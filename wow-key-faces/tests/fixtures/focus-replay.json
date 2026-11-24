@@ -1,0 +1,16 @@
+[
+  {"frame":0,"topic":"host/connection","payload":{"connected":true},"retain":true},
+  {"frame":0,"topic":"host/app/active","payload":{"app_id":"com.apple.Safari","process_name":"Safari","window_title":"World of Warcraft: Forever"},"retain":true},
+  {"frame":8,"topic":"host/app/active","payload":{"app_id":"com.blizzard.worldofwarcraft","process_name":"World of Warcraft"},"retain":true},
+  {"frame":20,"topic":"input/keys/event","payload":{"key_index":60,"kind":"press"}},
+  {"frame":32,"topic":"input/keys/event","payload":{"key_index":60,"kind":"release"}},
+  {"frame":44,"topic":"host/app/active","payload":{"app_id":"com.apple.Safari","process_name":"Safari","window_title":"World of Warcraft: Forever"},"retain":true},
+  {"frame":56,"topic":"host/app/active","payload":{"app_id":"WoWClassic.exe","process_name":"WoWClassic.exe"},"retain":true},
+  {"frame":68,"topic":"host/connection","payload":{"connected":false},"retain":true},
+  {"frame":80,"topic":"host/app/active","payload":{"app_id":"com.apple.Safari","process_name":"Safari"},"retain":true},
+  {"frame":80,"topic":"host/connection","payload":{"connected":true},"retain":true},
+  {"frame":88,"topic":"profiles/active","payload":{"profile_id":"wow-preview","manual_override":true,"module_overrides":{"wow-key-faces":{"visibility":"Always show"}}},"retain":true},
+  {"frame":100,"topic":"profiles/active","payload":{"profile_id":"default","manual_override":false,"module_overrides":{}},"retain":true},
+  {"frame":112,"topic":"host/app/active","payload":{"app_id":"com.blizzard.worldofwarcraft","process_name":"World of Warcraft"},"retain":true},
+  {"frame":112,"topic":"profiles/active","payload":{"profile_id":"quiet","module_overrides":{"wow-key-faces":{"visibility":"Hide"}}},"retain":true}
+]
