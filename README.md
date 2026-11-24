@@ -22,7 +22,6 @@ Official first-party optional modules for **Keyglass Studio** (`keyglass-dev/key
 | `fx-classic-glow` | **Classic Key Glow** | `2.0.0` | Sandboxed Lua | Classic v1 solid highlight and warm glow around pressed keys (now stackable) |
 | `fx-classic-rings` | **Classic Glowing Rings** | `2.0.0` | Sandboxed Lua | Classic v1 expanding glowing rings radiating from pressed keys (now stackable) |
 | `fx-classic-ripple` | **Classic 2D Ripple** | `2.0.0` | Sandboxed Lua | Classic v1 expanding 2D line ripple across the keyboard (now stackable) |
-| `fx-key-particles` | **Key-Bouncing & Refracting Particles** | `2.0.0` | Sandboxed Lua | Sparks burst upward, ricochet inside clear keycaps, then fall, pile up and spill off the sides |
 | `fx-water-ripple-3d` | **3D Water Ripple** | `2.1.0` | Sandboxed Lua | Refracts live video and backgrounds with a 60 Hz viscosity-damped water simulation (Ripple per key or Gentle Swell per key) and warm sunlit glints |
 | `host-volume-osd` | **macOS Volume HUD** | `2.0.0` | Host Helper | Watches macOS system volume and mute in real time via CoreAudio (zero subprocess overhead) and shows a live meter pill via `ui/toast` |
 | `streamdeck-bridge` | **Stream Deck** | `2.0.0` | Host Helper | Import Elgato .streamDeckPlugin / .sdPlugin packages or create live programmable Stream Deck buttons and bind them to ANY key on ANY QMK layer (Base, Fn, Gaming, Layer 3+) with live dynamic icons, titles, and multi-state toggles |
