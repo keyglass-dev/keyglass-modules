@@ -1,7 +1,7 @@
 id = "fx-key-particles"
 name = "Key-Bouncing & Refracting Particles"
 version = "2.0.0"
-description = "Sparks burst from keys, ricochet or refract through clear keycaps, then fall, pile up and spill off the sides"
+description = "Sparks burst upward, ricochet inside clear keycaps, then fall, pile up and spill off the sides"
 author = "OpenFlux"
 category = "effect"
 tags = ["key-press", "physics", "particles", "3d", "refraction", "visual"]
@@ -27,7 +27,7 @@ max = 20
 
 [[settings]]
 key = "bounce_chance"
-label = "Key Wall Bounce Probability"
+label = "Inside Key Wall Bounce Probability"
 kind = "number"
 default = 0.8
 min = 0.0

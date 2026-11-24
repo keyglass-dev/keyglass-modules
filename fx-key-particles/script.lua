@@ -1,6 +1,5 @@
--- Key-Bouncing & Key-Refracting Particles
--- Uses the compositor's physical Key Layout SDF physics so particles either bounce along the
--- 2mm inter-key trenches or glide beneath transparent keycaps with lens magnification.
+-- Key-Bouncing & Refracting Particles: emit the bursts; the compositor handles the
+-- inner key walls, optical magnification, and the floor.
 
 local pending_bursts = {}
 local held_keys = {}
