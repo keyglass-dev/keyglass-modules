@@ -17,6 +17,8 @@ support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
 discord_url = "https://discord.gg/keyglass"
 changelog = "Initial standalone Keyglass v2 release."
 
+maturity = "beta"
+
 [entrypoints]
 script = "script.lua"
 

@@ -17,6 +17,8 @@ support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
 discord_url = "https://discord.gg/keyglass"
 changelog = "Import existing Myslot bindings as app-scoped, modifier-aware key faces."
 
+maturity = "alpha"
+
 [ui]
 builtin_view = "binding-import"
 
