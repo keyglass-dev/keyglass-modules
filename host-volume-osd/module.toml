@@ -1,10 +1,10 @@
 id = "host-volume-osd"
-name = "macOS Volume HUD"
-version = "2.0.0"
-description = "Watches macOS system volume and mute in real time via CoreAudio (zero subprocess overhead) and shows a live meter pill via `ui/toast`"
+name = "System Volume HUD"
+version = "2.1.0"
+description = "Watches macOS and Windows system volume and mute in real time via native CoreAudio (zero external dependencies) and shows a live meter pill via `ui/toast`"
 author = "Keyglass"
 category = "host_service"
-tags = ["host-service", "audio", "volume", "osd", "toast"]
+tags = ["host-service", "audio", "volume", "osd", "toast", "macos", "windows"]
 depends = [{ role = "osd_toast" }]
 stages = []
 host_requirement = "required"
@@ -16,7 +16,7 @@ homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/host-volu
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
 discord_url = "https://discord.gg/keyglass"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "2.1.0: Added native Windows 10/11 CoreAudio (IAudioEndpointVolume) support alongside macOS CoreAudio."
 
 maturity = "stable"
 

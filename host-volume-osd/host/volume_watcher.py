@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""OpenFlux v2 macOS CoreAudio Volume & Mute HUD Publisher (`host-volume-osd`).
+"""Keyglass v2 System Volume & Mute HUD Publisher (`host-volume-osd`).
 
-Reads macOS default output device volume & mute directly via CoreAudio C API (`ctypes`,
-zero subprocess forks, <0.1ms per poll) and publishes macOS-style meter toasts onto `ui/toast`
-whenever volume or mute changes!
+Reads the default output device volume & mute directly via native OS audio APIs using
+zero-dependency `ctypes` (CoreAudio on macOS, CoreAudio COM `IAudioEndpointVolume` on Windows)
+and publishes meter toasts onto `ui/toast` whenever volume or mute changes!
 """
 import ctypes
 import json
@@ -12,6 +12,7 @@ import ssl
 import sys
 import time
 import urllib.request
+import uuid
 
 BUS_URL = os.environ.get("OPENFLUX_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
 BUS_TOKEN = os.environ.get("OPENFLUX_BUS_TOKEN", "").strip()
@@ -41,23 +42,16 @@ def bus_pub(topic: str, payload: dict, retain: bool = False):
         pass
 
 
-class AudioObjectPropertyAddress(ctypes.Structure):
-    _fields_ = [
-        ("mSelector", ctypes.c_uint32),
-        ("mScope", ctypes.c_uint32),
-        ("mElement", ctypes.c_uint32),
-    ]
+def make_macos_reader():
+    class AudioObjectPropertyAddress(ctypes.Structure):
+        _fields_ = [
+            ("mSelector", ctypes.c_uint32),
+            ("mScope", ctypes.c_uint32),
+            ("mElement", ctypes.c_uint32),
+        ]
 
-
-def fourcc(s: str) -> int:
-    return int.from_bytes(s.encode("ascii"), "big")
-
-
-def main():
-    if sys.platform != "darwin":
-        print("[volume-osd] macOS CoreAudio only; idling cleanly", flush=True)
-        while True:
-            time.sleep(30)
+    def fourcc(s: str) -> int:
+        return int.from_bytes(s.encode("ascii"), "big")
 
     ca = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
     kSystem = 1
@@ -101,13 +95,124 @@ def main():
                     break
         return (round(float(vol_buf.value), 3) if got_vol else None), muted
 
+    return read_audio
+
+
+def make_windows_reader():
+    from ctypes import wintypes
+
+    ole32 = ctypes.oledll.ole32
+    CLSCTX_ALL = 23
+
+    class GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+        def __init__(self, s: str):
+            u = uuid.UUID(s)
+            super().__init__(
+                u.time_low,
+                u.time_mid,
+                u.time_hi_version,
+                (ctypes.c_ubyte * 8)(*u.bytes[8:]),
+            )
+
+    CLSID_MMDeviceEnumerator = GUID("{BCDE0395-E52F-467C-8E3D-C4579291692E}")
+    IID_IMMDeviceEnumerator = GUID("{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+    IID_IAudioEndpointVolume = GUID("{5CDF2C82-841E-4546-9722-0CF74078229A}")
+
+    def com_call(ptr, vtbl_index, restype, *argtypes_and_vals):
+        vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        fn_addr = vtbl[vtbl_index]
+        argtypes = [ctypes.c_void_p] + [a[0] for a in argtypes_and_vals]
+        vals = [ptr] + [a[1] for a in argtypes_and_vals]
+        return ctypes.WINFUNCTYPE(restype, *argtypes)(fn_addr)(*vals)
+
+    def com_release(ptr):
+        if ptr and ptr.value:
+            try:
+                com_call(ptr, 2, ctypes.c_ulong)
+            except Exception:
+                pass
+
+    ole32.CoInitialize(None)
+    enum_ptr = ctypes.c_void_p()
+    hr = ole32.CoCreateInstance(
+        ctypes.byref(CLSID_MMDeviceEnumerator),
+        None,
+        CLSCTX_ALL,
+        ctypes.byref(IID_IMMDeviceEnumerator),
+        ctypes.byref(enum_ptr),
+    )
+    if hr != 0 or not enum_ptr.value:
+        return None
+
+    level = ctypes.c_float(0.0)
+    muted = wintypes.BOOL(0)
+
+    def read_audio():
+        # Re-query default audio endpoint each poll so switching headphones/speakers stays live.
+        dev_ptr = ctypes.c_void_p()
+        vol_ptr = ctypes.c_void_p()
+        try:
+            hr1 = com_call(
+                enum_ptr, 4, ctypes.c_long,
+                (ctypes.c_int, 0),  # eRender
+                (ctypes.c_int, 1),  # eMultimedia
+                (ctypes.POINTER(ctypes.c_void_p), ctypes.byref(dev_ptr)),
+            )
+            if hr1 != 0 or not dev_ptr.value:
+                return None, False
+            hr2 = com_call(
+                dev_ptr, 3, ctypes.c_long,
+                (ctypes.POINTER(GUID), ctypes.byref(IID_IAudioEndpointVolume)),
+                (wintypes.DWORD, CLSCTX_ALL),
+                (ctypes.c_void_p, None),
+                (ctypes.POINTER(ctypes.c_void_p), ctypes.byref(vol_ptr)),
+            )
+            if hr2 != 0 or not vol_ptr.value:
+                return None, False
+            hr3 = com_call(vol_ptr, 9, ctypes.c_long, (ctypes.POINTER(ctypes.c_float), ctypes.byref(level)))
+            hr4 = com_call(vol_ptr, 15, ctypes.c_long, (ctypes.POINTER(wintypes.BOOL), ctypes.byref(muted)))
+            if hr3 != 0:
+                return None, False
+            return round(max(0.0, min(1.0, float(level.value))), 3), (bool(muted.value) if hr4 == 0 else False)
+        except Exception:
+            return None, False
+        finally:
+            com_release(vol_ptr)
+            com_release(dev_ptr)
+
+    return read_audio
+
+
+def main():
+    if sys.platform == "darwin":
+        read_audio = make_macos_reader()
+        backend = "macOS CoreAudio"
+    elif sys.platform == "win32":
+        read_audio = make_windows_reader()
+        backend = "Windows CoreAudio"
+    else:
+        read_audio = None
+        backend = None
+
+    if read_audio is None:
+        print(f"[volume-osd] unsupported platform ({sys.platform}); idling cleanly", flush=True)
+        while True:
+            time.sleep(30)
+
     accent = str(CFG.get("accent") or "#5ce1ff")
     dur_ms = int(float(CFG.get("duration_ms") or 1400))
 
     last_vol, last_mute = read_audio()
     if last_vol is not None:
         bus_pub("host/audio/volume", {"level": last_vol, "muted": last_mute}, retain=True)
-    print(f"[volume-osd] watching CoreAudio output (initial={last_vol}, muted={last_mute})", flush=True)
+    print(f"[volume-osd] watching {backend} output (initial={last_vol}, muted={last_mute})", flush=True)
 
     while True:
         time.sleep(0.06)
