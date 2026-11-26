@@ -9,8 +9,14 @@ reconnect with backoff (subscriptions are restored on every connect).
     client.start()                              # background thread, returns immediately
     client.publish("a/b", b"ON", retain=True)   # False while disconnected (nothing is queued)
     client.status()                             # {"connected", "last_error", "server", ...}
+
+One background thread owns the socket: it reads, writes queued packets, and keeps the
+connection alive. That keeps TLS safe (an SSL socket must not be read and written from two
+threads at once), and lets packets arrive in any number of pieces.
 """
 
+import collections
+import selectors
 import socket
 import ssl
 import struct
@@ -71,8 +77,8 @@ class MqttClient:
         tls_insecure=False,
         keepalive=30,
         will=None,  # (topic, payload_bytes, retain)
-        on_message=None,  # fn(topic, payload_bytes, retain)
-        on_connect=None,  # fn() after CONNACK and resubscribe
+        on_message=None,  # fn(topic, payload_bytes, retain), on the I/O thread
+        on_connect=None,  # fn() after CONNACK and resubscribe, on the I/O thread
         on_disconnect=None,  # fn(reason): connection lost or a connect attempt failed
         log=print,
     ):
@@ -86,17 +92,19 @@ class MqttClient:
         self.log = log
 
         self._subs = {}  # pattern -> qos
-        self._sock = None
-        self._send_lock = threading.Lock()
-        self._state_lock = threading.Lock()
+        self._lock = threading.Lock()
+        self._outbox = collections.deque()  # whole packets, written only by the I/O thread
+        self._wake_r, self._wake_w = socket.socketpair()
+        self._wake_r.setblocking(False)
         self._next_id = 1
         self._stop = threading.Event()
         self._connected = threading.Event()
+        self._generation = 0  # bumps per connection so stale queued packets are dropped
         self._last_error = None
         self._connected_since = None
         self._thread = None
 
-    # ---- public API ----
+    # ---- public API (any thread) ----
 
     def start(self):
         self._thread = threading.Thread(target=self._run, name="mqtt", daemon=True)
@@ -104,19 +112,17 @@ class MqttClient:
 
     def stop(self):
         self._stop.set()
-        sock = self._sock
-        if sock is not None and self._connected.is_set():
-            try:
-                self._send(_packet(DISCONNECT, 0, b""))
-            except OSError:
-                pass
-        self._close()
+        if self._connected.is_set():
+            self._enqueue(_packet(DISCONNECT, 0, b""))
+        self._wake()
+        if self._thread:
+            self._thread.join(timeout=3)
 
     def wait_connected(self, timeout=None):
         return self._connected.wait(timeout)
 
     def status(self):
-        with self._state_lock:
+        with self._lock:
             return {
                 "connected": self._connected.is_set(),
                 "server": f"{self.host}:{self.port}",
@@ -126,11 +132,13 @@ class MqttClient:
             }
 
     def subscribe(self, pattern, qos=0):
-        self._subs[pattern] = qos
+        with self._lock:
+            self._subs[pattern] = qos
         if self._connected.is_set():
-            self._send_subscribe([(pattern, qos)])
+            self._enqueue(self._subscribe_packet([(pattern, qos)]))
 
     def publish(self, topic, payload=b"", qos=0, retain=False):
+        """Queue a publish on the current connection. False (and nothing queued) if disconnected."""
         if not self._connected.is_set():
             return False
         if isinstance(payload, str):
@@ -139,170 +147,254 @@ class MqttClient:
         body = _enc_str(topic)
         if qos:
             body += struct.pack("!H", self._packet_id())
-        try:
-            self._send(_packet(PUBLISH, flags, body + payload))
-            return True
-        except OSError as e:
-            self._fail(f"publish failed: {e}")
-            return False
+        return self._enqueue(_packet(PUBLISH, flags, body + payload))
 
     # ---- internals ----
 
     def _packet_id(self):
-        with self._state_lock:
+        with self._lock:
             pid = self._next_id
             self._next_id = pid % 65535 + 1
             return pid
 
-    def _send(self, data):
-        sock = self._sock
-        if sock is None:
-            raise OSError("not connected")
-        with self._send_lock:
-            sock.sendall(data)
-
-    def _send_subscribe(self, items):
+    def _subscribe_packet(self, items):
         body = struct.pack("!H", self._packet_id())
         for pattern, qos in items:
             body += _enc_str(pattern) + bytes([qos])
-        self._send(_packet(SUBSCRIBE, 2, body))
+        return _packet(SUBSCRIBE, 2, body)
 
-    def _fail(self, reason):
-        """A connection was lost, or an attempt failed; `on_disconnect` hears about both."""
-        with self._state_lock:
+    def _enqueue(self, data):
+        with self._lock:
+            if not self._connected.is_set():
+                return False
+            self._outbox.append((self._generation, data))
+        self._wake()
+        return True
+
+    def _wake(self):
+        try:
+            self._wake_w.send(b"x")
+        except OSError:
+            pass
+
+    def _set_error(self, reason):
+        with self._lock:
             self._last_error = reason
-        self._close()
-        if self.on_disconnect:
-            try:
-                self.on_disconnect(reason)
-            except Exception as e:  # never let a callback kill the loop
-                self.log(f"[mqtt] on_disconnect error: {e}")
-
-    def _close(self):
-        self._connected.clear()
-        sock, self._sock = self._sock, None
-        if sock is not None:
-            try:
-                sock.close()
-            except OSError:
-                pass
-
-    def _recv_exact(self, n):
-        buf = bytearray()
-        while len(buf) < n:
-            chunk = self._sock.recv(n - len(buf))
-            if not chunk:
-                raise OSError("connection closed by broker")
-            buf += chunk
-        return bytes(buf)
-
-    def _read_packet(self):
-        first = self._recv_exact(1)[0]
-        mult, length = 1, 0
-        while True:
-            b = self._recv_exact(1)[0]
-            length += (b & 0x7F) * mult
-            if not b & 0x80:
-                break
-            mult *= 128
-        return first >> 4, first & 0x0F, self._recv_exact(length) if length else b""
-
-    def _connect_once(self):
-        raw = socket.create_connection((self.host, self.port), timeout=10)
-        if self.tls:
-            ctx = ssl.create_default_context()
-            if self.tls_insecure:
-                ctx.check_hostname = False
-                ctx.verify_mode = ssl.CERT_NONE
-            raw = ctx.wrap_socket(raw, server_hostname=self.host)
-        self._sock = raw
-
-        flags = 0x02  # clean session
-        payload = _enc_str(self.client_id)
-        if self.will:
-            wtopic, wpayload, wretain = self.will
-            flags |= 0x04 | (0x20 if wretain else 0)
-            payload += _enc_str(wtopic) + _enc_str(wpayload)
-        if self.username:
-            flags |= 0x80
-            payload += _enc_str(self.username)
-            if self.password:
-                flags |= 0x40
-                payload += _enc_str(self.password)
-        body = _enc_str("MQTT") + bytes([4, flags]) + struct.pack("!H", self.keepalive) + payload
-        self._send(_packet(CONNECT, 0, body))
-
-        ptype, _, resp = self._read_packet()
-        if ptype != CONNACK or len(resp) < 2:
-            raise OSError(f"expected CONNACK, got packet type {ptype}")
-        if resp[1] != 0:
-            raise PermissionError(CONNACK_REASONS.get(resp[1], f"broker refused: code {resp[1]}"))
-
-        # A read timeout lets us send keepalive pings while idle.
-        raw.settimeout(max(1.0, self.keepalive / 2))
-        with self._state_lock:
-            self._last_error = None
-            self._connected_since = int(time.time() * 1000)
-        self._connected.set()
-        if self._subs:
-            self._send_subscribe(list(self._subs.items()))
-        if self.on_connect:
-            self.on_connect()
 
     def _run(self):
         backoff = 1.0
         while not self._stop.is_set():
+            sock = None
             try:
-                self._connect_once()
+                sock = self._connect_once()
                 backoff = 1.0
-                self._read_loop()
+                self._io_loop(sock)
             except PermissionError as e:
                 # Bad credentials won't fix themselves quickly; back off hard.
-                self._fail(str(e))
+                self._set_error(str(e))
                 backoff = 30.0
             except (OSError, ssl.SSLError) as e:
-                self._fail(f"{type(e).__name__}: {e}" if str(e) else type(e).__name__)
+                self._set_error(f"{type(e).__name__}: {e}" if str(e) else type(e).__name__)
             except Exception as e:
-                self._fail(f"unexpected: {e!r}")
+                self._set_error(f"unexpected: {e!r}")
+            with self._lock:
+                self._connected.clear()
+                self._outbox.clear()
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
             if self._stop.is_set():
                 break
+            if self.on_disconnect:
+                try:
+                    self.on_disconnect(self._last_error)
+                except Exception as e:  # never let a callback kill the loop
+                    self.log(f"[mqtt] on_disconnect error: {e!r}")
             self.log(f"[mqtt] disconnected ({self._last_error}); retrying in {backoff:.0f}s")
             self._stop.wait(backoff)
             backoff = min(backoff * 2, 30.0)
 
-    def _read_loop(self):
-        last_rx = time.monotonic()
-        ping_outstanding = False
-        while not self._stop.is_set():
+    def _connect_once(self):
+        """Blocking connect + CONNACK, then hand back a non-blocking socket."""
+        raw = socket.create_connection((self.host, self.port), timeout=10)
+        sock = raw
+        try:
+            if self.tls:
+                ctx = ssl.create_default_context()
+                if self.tls_insecure:
+                    ctx.check_hostname = False
+                    ctx.verify_mode = ssl.CERT_NONE
+                sock = ctx.wrap_socket(raw, server_hostname=self.host)
+
+            flags = 0x02  # clean session
+            payload = _enc_str(self.client_id)
+            if self.will:
+                wtopic, wpayload, wretain = self.will
+                flags |= 0x04 | (0x20 if wretain else 0)
+                payload += _enc_str(wtopic) + _enc_str(wpayload)
+            if self.username:
+                flags |= 0x80
+                payload += _enc_str(self.username)
+                if self.password:
+                    flags |= 0x40
+                    payload += _enc_str(self.password)
+            body = _enc_str("MQTT") + bytes([4, flags]) + struct.pack("!H", self.keepalive) + payload
+            sock.sendall(_packet(CONNECT, 0, body))
+
+            buf = bytearray()
+            while True:
+                pkt = _take_packet(buf)
+                if pkt:
+                    break
+                chunk = sock.recv(4096)
+                if not chunk:
+                    raise OSError("connection closed by broker during connect")
+                buf += chunk
+            ptype, _, resp = pkt
+            if ptype != CONNACK or len(resp) < 2:
+                raise OSError(f"expected CONNACK, got packet type {ptype}")
+            if resp[1] != 0:
+                raise PermissionError(CONNACK_REASONS.get(resp[1], f"broker refused: code {resp[1]}"))
+        except BaseException:
+            sock.close()
+            raise
+
+        sock.setblocking(False)
+        self._inbuf = buf  # anything the broker sent right after CONNACK
+        with self._lock:
+            self._generation += 1
+            self._last_error = None
+            self._connected_since = int(time.time() * 1000)
+            self._connected.set()
+            subs = list(self._subs.items())
+            self._outbox.clear()
+        if subs:
+            self._enqueue(self._subscribe_packet(subs))
+        if self.on_connect:
             try:
-                ptype, flags, body = self._read_packet()
-            except socket.timeout:
-                idle = time.monotonic() - last_rx
-                if ping_outstanding and idle > self.keepalive * 1.5:
+                self.on_connect()
+            except Exception as e:
+                self.log(f"[mqtt] on_connect error: {e!r}")
+        return sock
+
+    def _io_loop(self, sock):
+        sel = selectors.DefaultSelector()
+        sel.register(sock, selectors.EVENT_READ)
+        sel.register(self._wake_r, selectors.EVENT_READ)
+        generation = self._generation
+        pending_out = b""
+        last_tx = time.monotonic()  # keepalive counts what *we* send (MQTT 3.1.1 3.1.2.10)
+        ping_sent_at = None
+        self._got_pingresp = False
+        while True:  # packets that arrived together with CONNACK
+            pkt = _take_packet(self._inbuf)
+            if pkt is None:
+                break
+            self._handle_packet(*pkt)
+        try:
+            while not self._stop.is_set():
+                # Move queued packets for this connection into the write buffer.
+                with self._lock:
+                    while self._outbox:
+                        gen, data = self._outbox.popleft()
+                        if gen == generation:
+                            pending_out += data
+                now = time.monotonic()
+                if ping_sent_at is None and now - last_tx >= self.keepalive / 2:
+                    pending_out += _packet(PINGREQ, 0, b"")
+                    ping_sent_at = now
+                if ping_sent_at is not None and now - ping_sent_at > self.keepalive:
                     raise OSError("broker stopped answering pings")
-                if not ping_outstanding:
-                    self._send(_packet(PINGREQ, 0, b""))
-                    ping_outstanding = True
-                continue
-            last_rx = time.monotonic()
-            ping_outstanding = False
-            if ptype == PUBLISH:
-                tlen = struct.unpack("!H", body[:2])[0]
-                topic = body[2 : 2 + tlen].decode("utf-8", "replace")
-                pos = 2 + tlen
-                qos = (flags >> 1) & 0x03
-                if qos:
-                    pid = body[pos : pos + 2]
-                    pos += 2
-                    if qos == 1:
-                        self._send(_packet(PUBACK, 0, pid))
-                if self.on_message:
+
+                if pending_out:
                     try:
-                        self.on_message(topic, body[pos:], bool(flags & 0x01))
-                    except Exception as e:
-                        self.log(f"[mqtt] on_message error for {topic}: {e!r}")
-            elif ptype == SUBACK:
-                if any(code == 0x80 for code in body[2:]):
-                    with self._state_lock:
-                        self._last_error = "broker rejected a subscription (check ACLs)"
-            # PUBACK / PINGRESP need no action.
+                        n = sock.send(pending_out)
+                        pending_out = pending_out[n:]
+                        last_tx = time.monotonic()
+                    except (BlockingIOError, ssl.SSLWantWriteError, ssl.SSLWantReadError):
+                        pass
+
+                events = (selectors.EVENT_READ | selectors.EVENT_WRITE) if pending_out else selectors.EVENT_READ
+                sel.modify(sock, events)
+                # TLS can hold already-decrypted bytes that select() can't see.
+                ready = [] if (self.tls and sock.pending()) else sel.select(timeout=1.0)
+                for key, _ in ready:
+                    if key.fileobj is self._wake_r:
+                        try:
+                            while self._wake_r.recv(4096):
+                                pass
+                        except BlockingIOError:
+                            pass
+                if self.tls and sock.pending() or any(k.fileobj is sock for k, m in ready if m & selectors.EVENT_READ):
+                    self._read_available(sock)
+                    if self._got_pingresp:
+                        ping_sent_at = None
+        finally:
+            sel.close()
+
+    def _read_available(self, sock):
+        self._got_pingresp = False
+        while True:
+            try:
+                chunk = sock.recv(65536)
+            except (BlockingIOError, ssl.SSLWantReadError, ssl.SSLWantWriteError):
+                break
+            if not chunk:
+                raise OSError("connection closed by broker")
+            self._inbuf += chunk
+            if not (self.tls and sock.pending()):
+                break
+        while True:
+            pkt = _take_packet(self._inbuf)
+            if pkt is None:
+                return
+            self._handle_packet(*pkt)
+
+    def _handle_packet(self, ptype, flags, body):
+        if ptype == PUBLISH:
+            tlen = struct.unpack("!H", body[:2])[0]
+            topic = body[2 : 2 + tlen].decode("utf-8", "replace")
+            pos = 2 + tlen
+            qos = (flags >> 1) & 0x03
+            if qos:
+                pid = body[pos : pos + 2]
+                pos += 2
+                if qos == 1:
+                    self._enqueue(_packet(PUBACK, 0, pid))
+            if self.on_message:
+                try:
+                    self.on_message(topic, body[pos:], bool(flags & 0x01))
+                except Exception as e:
+                    self.log(f"[mqtt] on_message error for {topic}: {e!r}")
+        elif ptype == PINGRESP:
+            self._got_pingresp = True
+        elif ptype == SUBACK:
+            if any(code == 0x80 for code in body[2:]):
+                self._set_error("broker rejected a subscription (check ACLs)")
+        # PUBACK needs no action.
+
+
+def _take_packet(buf):
+    """Pop one complete packet `(type, flags, body)` off the front of `buf`, or None if incomplete."""
+    if len(buf) < 2:
+        return None
+    length, mult, i = 0, 1, 1
+    while True:
+        if i >= len(buf):
+            return None
+        b = buf[i]
+        length += (b & 0x7F) * mult
+        i += 1
+        if not b & 0x80:
+            break
+        mult *= 128
+        if i > 4:
+            raise OSError("malformed packet from broker (remaining length over 4 bytes)")
+    if len(buf) < i + length:
+        return None
+    first = buf[0]
+    body = bytes(buf[i : i + length])
+    del buf[: i + length]
+    return first >> 4, first & 0x0F, body

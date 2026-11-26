@@ -196,6 +196,7 @@ class Bridge:
         self.dirty = threading.Event()
         self.pending = {}  # button id -> monotonic deadline; a press awaiting an observed update
         self.mqtt = None
+        self.declared = False
         if cfg["host"]:
             self.mqtt = MqttClient(
                 cfg["host"],
@@ -215,8 +216,8 @@ class Bridge:
                 if b["state_topic"]:
                     self.mqtt.subscribe(b["state_topic"])
             if cfg["ha_discovery"]:
-                # Retained discovery configs we published before; any not current get cleared.
-                self.mqtt.subscribe(f"{cfg['ha_prefix']}/+/{cfg['node']}/+/config")
+                # Our own retained event configs from earlier runs; any not current get cleared.
+                self.mqtt.subscribe(self.discovery_pattern())
                 # HA's birth message: re-announce after HA restarts.
                 self.mqtt.subscribe(f"{cfg['ha_prefix']}/status")
 
@@ -239,7 +240,7 @@ class Bridge:
             if b["icon"]:
                 act["icon"] = b["icon"]
             actions.append(act)
-        bus_pub(DECLARE_TOPIC, {"actions": actions}, retain=True)
+        self.declared = bus_pub(DECLARE_TOPIC, {"actions": actions}, retain=True)
 
     def handle_key(self, bid, pressed):
         b = next((x for x in self.cfg["buttons"] if x["id"] == bid), None)
@@ -289,11 +290,13 @@ class Bridge:
             if payload.strip() == b"online":
                 self.publish_discovery()
             return
-        if cfg["ha_discovery"] and topic.startswith(cfg["ha_prefix"] + "/") and topic.endswith("/config"):
+        if cfg["ha_discovery"] and topic_matches(self.discovery_pattern(), topic):
             if payload and topic not in self.current_discovery_topics():
-                # Ours (same node id) but no longer configured: remove it from HA.
+                # One of our own event entities that is no longer configured: remove it from HA.
                 self.mqtt.publish(topic, b"", retain=True)
             return
+        if topic.startswith(cfg["ha_prefix"] + "/"):
+            return  # never treat anything else under the discovery prefix as button state
         changed = False
         with self.lock:
             for b in cfg["buttons"]:
@@ -333,6 +336,10 @@ class Bridge:
                 )
             )
         return out
+
+    def discovery_pattern(self):
+        """Only ever our own event entities: <prefix>/event/<node>/<id>/config."""
+        return f"{self.cfg['ha_prefix']}/event/{self.cfg['node']}/+/config"
 
     def current_discovery_topics(self):
         return {t for t, _ in self.discovery_entries()}
@@ -408,6 +415,8 @@ class Bridge:
         while True:
             self.dirty.wait(1.0 if self.pending else 5.0)
             self.dirty.clear()
+            if not self.declared:
+                self.declare_actions()  # the bus wasn't reachable earlier
             status, faces = self.snapshot()
             key = json.dumps([status, faces], sort_keys=True, default=str)
             if key != last and bus_pub(FACES_TOPIC, faces, retain=True) and bus_pub(STATUS_TOPIC, status, retain=True):

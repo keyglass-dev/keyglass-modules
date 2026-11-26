@@ -743,7 +743,18 @@ class StreamDeckHost:
                 print(f"[streamdeck] key send to '{pid}' failed: {e}", flush=True)
 
 
+def wait_for_bus(max_s: float = 60.0):
+    """The daemon starts host helpers before its HTTP API is listening; wait for it."""
+    deadline = time.time() + max_s
+    while time.time() < deadline:
+        if bus_poll_events("modules/streamdeck/#", 0, wait_ms=0) is not None:
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def main():
+    wait_for_bus()
     host = StreamDeckHost()
     host.start_ws_server()
     host.load_buttons()

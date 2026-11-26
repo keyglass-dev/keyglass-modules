@@ -31,7 +31,7 @@ script = "script.lua"
 host = "host/mqtt_bridge.py"
 
 [channels]
-subscribes = ["system/actions", "keyboard/resolved_keys", "modules/mqtt-bridge/#"]
+subscribes = ["system/actions", "keyboard/resolved_keys", "modules/mqtt-bridge/faces"]
 publishes = [
   "keys/providers/mqtt-bridge",
   "modules/mqtt-bridge/faces",
