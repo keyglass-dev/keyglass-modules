@@ -45,8 +45,8 @@ Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state.
 ### From the command line
 
 ```sh
-fluxctl modules config mqtt-bridge broker_host=192.168.1.10 username=keyglass password=...
-fluxctl modules config mqtt-bridge buttons='[{"id":"dim","label":"Dim","command_topic":"keyglass/office/lighting/recall","command_payload":"Dim","state_topic":"lighting/office/observed","active_value":"Dim"}]'
+fluxctl modules config mqtt-bridge --set broker_host=192.168.1.10 --set username=keyglass --set password=...
+fluxctl modules config mqtt-bridge --set buttons='[{"id":"dim","label":"Dim","command_topic":"keyglass/office/lighting/recall","command_payload":"Dim","state_topic":"lighting/office/observed","active_value":"Dim"}]'
 fluxctl bus sub "modules/mqtt-bridge/#"     # live status: connection, last error, per-button value/active/pending
 ```
 
