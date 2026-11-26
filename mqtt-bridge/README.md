@@ -15,7 +15,7 @@ Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state.
   - **Show Value on Key:** puts the value in the corner, e.g. `21.5°`.
 - **Top-bar tile.** Shows broker connection, plus every button that observes something.
 - **Home Assistant.** With **Home Assistant Discovery** on:
-  - Each button appears as `event.<node>_<id>`, available while the helper is connected.
+  - Each button appears as `event.<node>_<id>` (HA's suggested id on first registration), available while the helper is connected.
   - Automations should trigger on those entities, not on device triggers.
   - When HA restarts, discovery is re-sent (`homeassistant/status` → `online`).
   - Buttons you remove are removed from HA too.

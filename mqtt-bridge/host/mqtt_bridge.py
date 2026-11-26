@@ -325,7 +325,8 @@ class Bridge:
                     {
                         "name": b["label"],
                         "unique_id": f"{cfg['node']}_{b['id']}",
-                        "object_id": f"{cfg['node']}_{b['id']}",
+                        # Suggested entity id on first registration (HA ignores unique_id for this).
+                        "default_entity_id": f"event.{cfg['node']}_{b['id']}",
                         "state_topic": f"{self.base}/button/{b['id']}",
                         "event_types": ["press", "release"],
                         "availability_topic": self.availability,
