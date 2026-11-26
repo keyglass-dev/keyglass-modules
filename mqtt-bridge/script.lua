@@ -138,7 +138,10 @@ local function draw_glows(ctx)
       local bid = bound[ki]
       local f = bid and faces.buttons and faces.buttons[bid]
       local c = hex(type(f) == "table" and f.color or nil, { 1.0, 0.82, 0.4, 1.0 })
-      ctx:key_glow("glow", g.x, g.y, g.w, g.h, 34.0, 0.0, level * 0.28, { c[1], c[2], c[3], level })
+      -- Small and centered on the icon (or label): glows that reach the key's edge make any
+      -- parallax or viewing-angle offset obvious.
+      local has_icon = type(f) == "table" and type(f.icon) == "string" and #f.icon > 0
+      ctx:key_glow("glow", g.x, has_icon and (g.y - 11) or g.y, 22, 22, 30.0, 0.0, level * 0.55, { c[1], c[2], c[3], level })
     end
   end
 end
