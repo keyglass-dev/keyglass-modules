@@ -558,6 +558,41 @@ class StreamDeckHost:
             {"topic": "modules/streamdeck/faces", "payload": snap, "retain": True},
         )
 
+    def declare_actions(self):
+        """Offer every button as a key action you can bind on any key and layer.
+
+        Keyglass gives each declared action a sticky slot (see `dynamic_actions` in module.toml);
+        a button's id is its action id, so bindings survive edits and restarts.
+        """
+        with self.lock:
+            buttons = list(self.buttons.values())
+        actions = []
+        for b in buttons:
+            bid = b["id"]
+            title = b.get("title") or bid
+            act = {
+                "id": bid,
+                "label": f"SD: {title}",
+                "short_label": title[:8],
+                "topic": "modules/streamdeck/key",
+                "payload": {"button_id": bid, "pressed": True},
+                "release_payload": {"button_id": bid, "pressed": False},
+                "mode": "hold",
+            }
+            if b.get("icon_media"):
+                act["icon"] = f"media://{b['icon_media']}"
+            if b.get("color"):
+                act["accent"] = b["color"]
+            actions.append(act)
+        bus_post(
+            "/v2/bus/pub",
+            {
+                "topic": "system/actions/declared/streamdeck-bridge",
+                "payload": {"actions": actions},
+                "retain": True,
+            },
+        )
+
     def load_buttons(self):
         try:
             with open(BUTTONS_PATH, "r", encoding="utf-8") as f:
@@ -575,6 +610,7 @@ class StreamDeckHost:
                 if b.get("color"):
                     face["color"] = b["color"]
         self.publish_faces()
+        self.declare_actions()
         self._ensure_plugins_running()
         # Send willAppear to any already-connected plugins for newly added buttons!
         with self.lock:

@@ -1,0 +1,218 @@
+id = "mqtt-bridge"
+name = "MQTT Buttons & Status"
+version = "0.1.0"
+description = "Bind MQTT buttons to any key on any layer, show live MQTT state on the keycaps and a top-bar tile, and appear in Home Assistant as a device with one event entity per button"
+author = "Keyglass"
+license = "MIT OR Apache-2.0"
+category = "host_service"
+tags = ["mqtt", "home-assistant", "keys", "macros", "status", "top-bar", "smart-home"]
+depends = [{ role = "keys_renderer" }]
+stages = ["tile"]
+host_requirement = "required"
+slot_capable = true
+stackable = true
+dynamic_actions = true
+
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/mqtt-bridge"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+discord_url = "https://discord.gg/keyglass"
+changelog = "v0.1.0: First release. Buttons, keycap status, top-bar tile, Home Assistant event entities."
+
+maturity = "alpha"
+
+[top_bar]
+supported_spans = [0.5, 1.0, 2.0]
+default_span = 1.0
+singleton = true
+
+[entrypoints]
+script = "script.lua"
+host = "host/mqtt_bridge.py"
+
+[channels]
+subscribes = ["system/actions", "keyboard/resolved_keys", "modules/mqtt-bridge/#"]
+publishes = [
+  "keys/providers/mqtt-bridge",
+  "modules/mqtt-bridge/faces",
+  "modules/mqtt-bridge/status",
+  "system/actions/declared/mqtt-bridge",
+  "ui/toast",
+]
+
+[[settings]]
+key = "broker_host"
+label = "Broker Host"
+kind = "string"
+default = ""
+description = "Hostname or IP of your MQTT broker, e.g. the Home Assistant Mosquitto add-on"
+
+[[settings]]
+key = "broker_port"
+label = "Broker Port"
+kind = "number"
+default = 1883
+min = 1
+max = 65535
+
+[[settings]]
+key = "username"
+label = "Username"
+kind = "string"
+default = ""
+
+[[settings]]
+key = "password"
+label = "Password"
+kind = "string"
+default = ""
+secret = true
+
+[[settings]]
+key = "tls"
+label = "Use TLS"
+kind = "boolean"
+default = false
+
+[[settings]]
+key = "tls_insecure"
+label = "Skip TLS Certificate Check"
+kind = "boolean"
+default = false
+
+[[settings]]
+key = "node_id"
+label = "Node ID"
+kind = "string"
+default = ""
+description = "Names this keyboard in MQTT topics and Home Assistant (default: keyglass_<computer name>). Keep it stable."
+
+[[settings]]
+key = "device_name"
+label = "Device Name in Home Assistant"
+kind = "string"
+default = "Keyglass"
+
+[[settings]]
+key = "base_topic"
+label = "Base Topic"
+kind = "string"
+default = "keyglass"
+
+[[settings]]
+key = "ha_discovery"
+label = "Home Assistant Discovery"
+kind = "boolean"
+default = true
+
+[[settings]]
+key = "ha_prefix"
+label = "Discovery Prefix"
+kind = "string"
+default = "homeassistant"
+
+[[settings]]
+key = "toast_on_press"
+label = "Toast on Press"
+kind = "boolean"
+default = false
+
+[[settings]]
+key = "buttons"
+label = "Buttons"
+kind = "list"
+default = []
+description = "Each button becomes a key action you can bind in Keymap. Presses publish {\"event_type\":\"press\"} on <base>/<node>/button/<id>."
+
+  [[settings.fields]]
+  key = "label"
+  label = "Label"
+  kind = "string"
+  default = ""
+
+  [[settings.fields]]
+  key = "id"
+  label = "ID"
+  kind = "string"
+  default = ""
+  description = "Stable id for topics, HA and key bindings (default: from the label). Set it so renaming keeps bindings."
+
+  [[settings.fields]]
+  key = "short_label"
+  label = "Keycap Text"
+  kind = "string"
+  default = ""
+
+  [[settings.fields]]
+  key = "icon"
+  label = "Icon"
+  kind = "string"
+  default = ""
+  description = "Built-in icon name (e.g. bulb, play) or media:// image"
+
+  [[settings.fields]]
+  key = "color"
+  label = "Color"
+  kind = "color"
+  default = "#5ce1ff"
+
+  [[settings.fields]]
+  key = "command_topic"
+  label = "Command Topic"
+  kind = "string"
+  default = ""
+  description = "Optional: also publish a payload here on press, e.g. zigbee2mqtt/office/set. Never retained."
+
+  [[settings.fields]]
+  key = "command_payload"
+  label = "Command Payload"
+  kind = "string"
+  default = ""
+  description = "Sent exactly as written, e.g. Dim or {\"state\":\"TOGGLE\"}"
+
+  [[settings.fields]]
+  key = "release_payload"
+  label = "Release Payload"
+  kind = "string"
+  default = ""
+  description = "Optional: sent to the command topic on release (for hold-to-act buttons)"
+
+  [[settings.fields]]
+  key = "state_topic"
+  label = "State Topic"
+  kind = "string"
+  default = ""
+  description = "Optional: what to observe for this key, e.g. lighting/scott_bedroom/observed"
+
+  [[settings.fields]]
+  key = "state_path"
+  label = "State JSON Path"
+  kind = "string"
+  default = ""
+  description = "Dot path when the state is JSON, e.g. state or attributes.brightness. Empty = whole payload."
+
+  [[settings.fields]]
+  key = "active_value"
+  label = "Active When State Is"
+  kind = "string"
+  default = ""
+  description = "Key lights up when the observed value equals this (case-insensitive), e.g. ON or Dim"
+
+  [[settings.fields]]
+  key = "active_color"
+  label = "Active Color"
+  kind = "color"
+  default = "#ffd166"
+
+  [[settings.fields]]
+  key = "show_value"
+  label = "Show Value on Key"
+  kind = "boolean"
+  default = false
+
+  [[settings.fields]]
+  key = "unit"
+  label = "Value Unit"
+  kind = "string"
+  default = ""
+
