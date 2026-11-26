@@ -6,7 +6,7 @@ OpenFlux v2's `CH_MEDIA` live H.264 channel (`POST /v2/streams/bg-stream`) into 
 keyboard's RK3566 hardware `rkmpp` VPU decoder at 1080p 30-60 FPS with ZERO disk writes!
 
 When idle, stopped, or offline, closes the stream immediately so `bg-stream` is 100%
-transparent and your underlying `bg-media` ocean/Patagonia video plays uninterrupted!
+transparent and your underlying `bg-media` background image or video plays uninterrupted!
 """
 import http.client
 import json

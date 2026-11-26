@@ -35,7 +35,8 @@ publishes = []
 key = "city"
 label = "City"
 kind = "string"
-default = "Denver"
+default = ""
+description = "City or postal code for local weather (e.g. Seattle, London, Tokyo)"
 
 [[settings]]
 key = "celsius"

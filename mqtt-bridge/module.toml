@@ -182,7 +182,7 @@ description = "Each button becomes a key action you can bind in Keymap. Presses 
   label = "State Topic"
   kind = "string"
   default = ""
-  description = "Optional: what to observe for this key, e.g. lighting/scott_bedroom/observed"
+  description = "Optional: what to observe for this key, e.g. lighting/office/observed"
 
   [[settings.fields]]
   key = "state_path"

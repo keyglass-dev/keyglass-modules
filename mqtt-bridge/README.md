@@ -8,7 +8,7 @@ Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state.
 
 - **Buttons.** Every row in **Buttons** becomes a key action you can bind in **Keymap**, like any built-in action.
   - Every press and release publishes `{"event_type": "press"}` / `{"event_type": "release"}` on `<base>/<node>/button/<id>`.
-  - It can also publish a command, e.g. `Dim` on `keyglass/scott_flux/lighting/recall`, or `{"state":"TOGGLE"}` on `zigbee2mqtt/desk_lamp/set`.
+  - It can also publish a command, e.g. `Dim` on `keyglass/desk/lighting/recall`, or `{"state":"TOGGLE"}` on `zigbee2mqtt/desk_lamp/set`.
 - **Status on keycaps.** Give a button a **State Topic**, plus a **JSON path** if the state is JSON.
   - **Active When State Is:** when the observed value matches, a soft glow fades in behind the key's icon (in the active color) and fades out when it stops matching.
   - **Pending:** after a press the glow breathes gently until the observed state updates, or 6 s pass, so a request never looks like a confirmation.

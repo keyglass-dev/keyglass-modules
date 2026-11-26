@@ -3,7 +3,7 @@
 -- right readout (large temp, High/Low, weather icon, and 3-hour forecast strip).
 
 local weather = {
-  city = "Denver",
+  city = "",
   temp = 0,
   high = 0,
   low = 0,
@@ -97,7 +97,13 @@ function on_render(ctx, stage)
   ctx:clip(tx, ty, tw, th)
 
   local cfg_city = tostring(module.config().city or "")
-  local city = (#cfg_city > 0) and cfg_city or tostring(weather.city or "Denver")
+  local city = (#cfg_city > 0) and cfg_city or tostring(weather.city or "")
+  if #city == 0 then
+    ctx:text(tx + tw * 0.5, ty + th * 0.42, "Weather", 24, white, "center", "middle")
+    ctx:text(tx + tw * 0.5, ty + th * 0.62, "Set city in settings", 14, subtle, "center", "middle")
+    ctx:clear_clip()
+    return
+  end
   local temp_s = weather.ready and string.format("%.0f°", tonumber(weather.temp) or 0) or "--°"
   local hl_s = weather.ready and string.format("%.0f° / %.0f°", tonumber(weather.high) or 0, tonumber(weather.low) or 0) or "Syncing..."
 

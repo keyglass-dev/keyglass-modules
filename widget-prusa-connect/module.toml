@@ -61,7 +61,7 @@ default = ""
 key = "peek_key_enabled"
 label = "Enable Hold-to-Peek Camera Key"
 kind = "boolean"
-default = true
+default = false
 
 [[settings]]
 key = "peek_key_index"
