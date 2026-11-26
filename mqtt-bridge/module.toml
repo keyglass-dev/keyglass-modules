@@ -1,13 +1,13 @@
 id = "mqtt-bridge"
 name = "MQTT Buttons & Status"
-version = "0.1.3"
+version = "0.2.0"
 description = "Bind MQTT buttons to any key on any layer, show live MQTT state on the keycaps and a top-bar tile, and appear in Home Assistant as a device with one event entity per button"
 author = "Keyglass"
 license = "MIT OR Apache-2.0"
 category = "host_service"
 tags = ["mqtt", "home-assistant", "keys", "macros", "status", "top-bar", "smart-home"]
 depends = [{ role = "keys_renderer" }]
-stages = ["under_key", "tile"]
+stages = ["tile"]
 host_requirement = "required"
 slot_capable = true
 stackable = true
@@ -17,7 +17,7 @@ homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/mqtt-brid
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
 discord_url = "https://discord.gg/keyglass"
-changelog = "v0.1.3: The glow is small and centered on the icon instead of filling the key. v0.1.2: Active keys get a soft back glow that fades in and out (and breathes while a press awaits confirmation) instead of an LED dot and border. v0.1.1: Home Assistant entity ids follow the button id (event.<node>_<id>) via default_entity_id. v0.1.0: First release."
+changelog = "v0.2.0: Uses the keycap renderer's built-in glow (needs keys-renderer with rule.glow). v0.1.3: The glow is small and centered on the icon instead of filling the key. v0.1.2: Active keys get a soft back glow that fades in and out (and breathes while a press awaits confirmation) instead of an LED dot and border. v0.1.1: Home Assistant entity ids follow the button id (event.<node>_<id>) via default_entity_id. v0.1.0: First release."
 
 maturity = "alpha"
 
