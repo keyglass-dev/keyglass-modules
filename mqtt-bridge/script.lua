@@ -1,9 +1,13 @@
 -- MQTT Buttons & Status (`mqtt-bridge`)
 --
--- The host helper (host/mqtt_bridge.py) owns MQTT and publishes `modules/mqtt-bridge/faces`:
+-- One script, two places:
+-- - On the computer (openfluxd's host Lua runtime, where `net` exists) it runs the MQTT bridge
+--   (lib/bridge.lua + lib/mqtt.lua) and publishes `modules/mqtt-bridge/faces`:
 --   { connected, error, order = { ids }, buttons = { [id] = { label, color, icon, active?, pending?, value_text? } } }
--- This script draws those faces on whichever keys are bound to each button on the active layer
--- (so switching layers swaps them automatically), and an optional top-bar status tile.
+-- - Everywhere else (the keyboard, Studio's preview) it draws those faces on whichever keys are
+--   bound to each button on the active layer, and an optional top-bar status tile.
+
+local host_bridge = nil -- set on the computer only
 
 local faces = { connected = false, buttons = {}, order = {} }
 local resolved_keys = nil
@@ -73,6 +77,10 @@ local function hex(c, fallback)
 end
 
 function on_init()
+  if net then
+    host_bridge = require("lib.bridge").start()
+    return
+  end
   local sa = bus.get("system/actions")
   if type(sa) == "table" then index_actions(sa) end
   local rk = bus.get("keyboard/resolved_keys")
@@ -82,7 +90,17 @@ function on_init()
   publish_keys()
 end
 
+function on_update(dt)
+  if host_bridge then host_bridge:step(dt) end
+end
+
 function on_event(topic, payload)
+  if host_bridge then
+    if topic == "modules/mqtt-bridge/key" and type(payload) == "table" and payload.button_id then
+      host_bridge:handle_key(tostring(payload.button_id), payload.pressed == true)
+    end
+    return
+  end
   if topic == "system/actions" and type(payload) == "table" then
     index_actions(payload)
   elseif topic == "keyboard/resolved_keys" and type(payload) == "table" then
@@ -97,7 +115,7 @@ end
 
 -- Top-bar tile: connection state, then the buttons that observe something.
 function on_render(ctx, stage)
-  if stage ~= "tile" then return end
+  if host_bridge or stage ~= "tile" then return end
   local r = module.slot_rect()
   if not r then return end
   local white = { 1, 1, 1, 0.96 }

@@ -1,6 +1,6 @@
 # MQTT Buttons & Status (`mqtt-bridge`)
 
-**Maturity:** Alpha · **Runtime:** Host Helper (Python 3, standard library only)
+**Maturity:** Alpha · **Runtime:** Lua, with host network access (no Python; works on any Mac or Windows PC running Keyglass)
 
 Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state. The keyboard also appears in Home Assistant as a device with one `event` entity per button.
 
@@ -68,4 +68,4 @@ fluxctl bus sub "modules/mqtt-bridge/#"     # live status: connection, last erro
 | Keyglass `modules/mqtt-bridge/status` | yes | connection, errors, per-button detail |
 | Keyglass `modules/mqtt-bridge/faces` | yes | what the keycaps and tile draw |
 
-Needs a Keyglass build with `dynamic_actions` and `kind = "list"` settings.
+Needs a Keyglass build with `dynamic_actions`, `kind = "list"` settings and host Lua networking (`[permissions] network = true`). The MQTT client is `lib/mqtt.lua`; the bridge is `lib/bridge.lua`; `script.lua` draws keycaps and the tile.
