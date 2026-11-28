@@ -16,7 +16,7 @@ from myslot import ExportError, MAX_EXPORT_BYTES, decode_export
 
 MODULE_ID = "wow-key-faces"
 SOURCE = Path(__file__).resolve().parents[1]
-DEFAULT_TARGET = Path.home() / ".local/share/openflux/v2/modules/local" / MODULE_ID
+DEFAULT_TARGET = Path.home() / ".local/share/keyglass/v2/modules/local" / MODULE_ID
 FLAVORS = {"forever", "retail", "classic", "tbc", "wrath", "cata", "mop"}
 MAX_ASSET_BYTES = 128 * 1024
 

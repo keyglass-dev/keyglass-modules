@@ -1,7 +1,7 @@
 -- MQTT Buttons & Status (`mqtt-bridge`)
 --
 -- One script, two places:
--- - On the computer (openfluxd's host Lua runtime, where `net` exists) it runs the MQTT bridge
+-- - On the computer (keyglassd's host Lua runtime, where `net` exists) it runs the MQTT bridge
 --   (lib/bridge.lua + lib/mqtt.lua) and publishes `modules/mqtt-bridge/faces`:
 --   { connected, error, order = { ids }, buttons = { [id] = { label, color, icon, active?, pending?, value_text? } } }
 -- - Everywhere else (the keyboard, Studio's preview) it draws those faces on whichever keys are

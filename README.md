@@ -9,7 +9,7 @@ Official first-party optional modules for **Keyglass Studio** (`keyglass-dev/key
 
 - **From Keyglass Studio:** Open **Manage Modules → Browse Registries** and click **Install**.
 - **Direct install (without a list):** Paste `github:keyglass-dev/keyglass-modules//<module-id>` under **Manage Modules → Lists & Direct Install**.
-- **Fork to Local:** Click **Fork to Local** on any installed module to create an editable local copy under `~/.local/share/openflux/v2/modules/local/`.
+- **Fork to Local:** Click **Fork to Local** on any installed module to create an editable local copy under `~/.local/share/keyglass/v2/modules/local/`.
 
 ## Modules
 

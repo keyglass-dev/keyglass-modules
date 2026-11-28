@@ -1,6 +1,6 @@
 -- Live Stream Background (`bg-stream`)
 -- Stackable with `bg-media` and `bg-aurora-shader`!
--- Uses OpenFlux v2's `CH_MEDIA` live H.264 hardware stream (`ctx:stream_background("bg-stream")`)
+-- Uses Keyglass v2's `CH_MEDIA` live H.264 hardware stream (`ctx:stream_background("bg-stream")`)
 -- decoded directly by the RK3566 `rkmpp` hardware VPU at up to 1080p 60 FPS with ZERO disk writes!
 -- When no stream is active/live (or stream closes/offline), draws NOTHING (100% transparent)
 -- so your underlying background image or video plays seamlessly untouched.

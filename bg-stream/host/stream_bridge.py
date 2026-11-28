@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-OpenFlux v2 Live Stream Background Host Service (`bg-stream`)
+Keyglass v2 Live Stream Background Host Service (`bg-stream`)
 Streams YouTube, Twitch, HLS (.m3u8), RTSP, or any ffmpeg-readable video directly over
-OpenFlux v2's `CH_MEDIA` live H.264 channel (`POST /v2/streams/bg-stream`) into the
+Keyglass v2's `CH_MEDIA` live H.264 channel (`POST /v2/streams/bg-stream`) into the
 keyboard's RK3566 hardware `rkmpp` VPU decoder at 1080p 30-60 FPS with ZERO disk writes!
 
 When idle, stopped, or offline, closes the stream immediately so `bg-stream` is 100%
@@ -17,17 +17,17 @@ import subprocess
 import time
 from urllib.parse import urlparse
 
-BUS_URL = os.environ.get("OPENFLUX_BUS_URL", "https://127.0.0.1:52323")
-CONFIG_JSON = os.environ.get("OPENFLUX_CONFIG_JSON") or os.environ.get("OPENFLUX_MODULE_CONFIG") or "{}"
+BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "https://127.0.0.1:52323")
+CONFIG_JSON = os.environ.get("KEYGLASS_CONFIG_JSON") or os.environ.get("KEYGLASS_MODULE_CONFIG") or "{}"
 STREAM_NAME = "bg-stream"
 SSL_CTX = ssl._create_unverified_context()
 
 
 def load_token() -> str:
-    env_tok = os.environ.get("OPENFLUX_BUS_TOKEN", "").strip()
+    env_tok = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
     if env_tok:
         return env_tok
-    p = os.path.expanduser("~/.local/share/openflux/config/desktop_token.txt")
+    p = os.path.expanduser("~/.local/share/keyglass/config/desktop_token.txt")
     try:
         with open(p, "r", encoding="utf-8") as f:
             return f.read().strip()

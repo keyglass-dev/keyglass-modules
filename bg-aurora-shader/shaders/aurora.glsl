@@ -1,4 +1,4 @@
-// Universal OpenFlux GLSL Shader (`bg-aurora-shader`)
+// Universal Keyglass GLSL Shader (`bg-aurora-shader`)
 // Runs identically on BOTH Mac/Windows/Linux Studio (wgpu Metal/Vulkan/DX12)
 // AND the physical RK3566 keyboard (Mali-G52 GLES2)!
 

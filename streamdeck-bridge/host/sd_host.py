@@ -21,11 +21,11 @@ import threading
 import time
 import urllib.request
 
-BUS_URL = os.environ.get("OPENFLUX_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
-BUS_TOKEN = os.environ.get("OPENFLUX_BUS_TOKEN", "").strip()
+BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
+BUS_TOKEN = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
 SSL_CTX = ssl._create_unverified_context() if BUS_URL.startswith("https://") else None
 
-DATA_ROOT = os.path.expanduser("~/.local/share/openflux")
+DATA_ROOT = os.path.expanduser("~/.local/share/keyglass")
 SD_ROOT = os.path.join(DATA_ROOT, "v2", "streamdeck")
 PLUGINS_DIR = os.path.join(SD_ROOT, "plugins")
 BUTTONS_PATH = os.path.join(SD_ROOT, "buttons.json")

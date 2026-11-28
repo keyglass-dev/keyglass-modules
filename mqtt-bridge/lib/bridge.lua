@@ -1,4 +1,4 @@
--- mqtt-bridge host side (runs in openfluxd's host Lua runtime, where `net` exists).
+-- mqtt-bridge host side (runs in keyglassd's host Lua runtime, where `net` exists).
 --
 -- Bridges the Keyglass bus and an MQTT broker:
 -- - Each configured button is declared to Keyglass as a key action (bindable on any key/layer).

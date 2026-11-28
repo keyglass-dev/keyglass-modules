@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""OpenFlux v2 host-side poller for Prusa Connect Cloud and local PrusaLink printers.
+"""Keyglass v2 host-side poller for Prusa Connect Cloud and local PrusaLink printers.
 
 Polls printer telemetry (nozzle/bed temps, job progress, ETA) and fetches camera snapshots
-(faster while the user holds the glance key!), publishing retained status onto `openfluxd`'s
-v2 bus and uploading the live camera JPEG to `/home/root/openflux/media/prusa_cam_live.jpg`.
+(faster while the user holds the glance key!), publishing retained status onto `keyglassd`'s
+v2 bus and uploading the live camera JPEG to `/home/root/keyglass/media/prusa_cam_live.jpg`.
 """
 
 import json
@@ -18,11 +18,11 @@ import time
 import urllib.error
 import urllib.request
 
-BUS_URL = os.environ.get("OPENFLUX_BUS_URL", "https://127.0.0.1:52323").rstrip("/")
-BUS_TOKEN = os.environ.get("OPENFLUX_BUS_TOKEN", "").strip()
-CFG = json.loads(os.environ.get("OPENFLUX_CONFIG_JSON", "{}") or "{}")
+BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "https://127.0.0.1:52323").rstrip("/")
+BUS_TOKEN = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
+CFG = json.loads(os.environ.get("KEYGLASS_CONFIG_JSON", "{}") or "{}")
 SSL_CTX = ssl._create_unverified_context()
-CAM_LOCAL_PATH = os.path.join(tempfile.gettempdir(), "openflux_prusa_cam_live.jpg")
+CAM_LOCAL_PATH = os.path.join(tempfile.gettempdir(), "keyglass_prusa_cam_live.jpg")
 
 
 def _auth_headers(extra: dict | None = None) -> dict:
@@ -195,7 +195,7 @@ def fetch_and_upload_snapshot(cam_url: str, headers: dict, is_live_cam: bool = T
 
 
 class RtspFrameGrabber:
-    """Streams live Buddy3D RTSP video directly over OpenFlux v2's `OFV2 CH_MEDIA` hardware
+    """Streams live Buddy3D RTSP video directly over Keyglass v2's `OFV2 CH_MEDIA` hardware
     H.264 pipeline (`POST /v2/streams/prusa-cam`, -bf 0, -flush_packets 1, unbuffered os.read)
     with ZERO temp files and ZERO disk writes!"""
 
@@ -403,7 +403,7 @@ def main():
                             "bed_target": 0,
                             "job_name": "Add API token in Studio",
                             "camera_path": "",
-                            "camera_kb_path": "/home/root/openflux/media/prusa_cam_live.jpg",
+                            "camera_kb_path": "/home/root/keyglass/media/prusa_cam_live.jpg",
                             "camera_mode": "none",
                         },
                     },
@@ -427,7 +427,7 @@ def main():
                         last_thumb_uploaded = thumb_url
                         print(f"[prusa] uploaded print preview thumbnail: {thumb_url}", flush=True)
                 tel["camera_path"] = CAM_LOCAL_PATH if os.path.isfile(CAM_LOCAL_PATH) else ""
-                tel["camera_kb_path"] = "/home/root/openflux/media/prusa_cam_live.jpg"
+                tel["camera_kb_path"] = "/home/root/keyglass/media/prusa_cam_live.jpg"
                 tel["camera_mode"] = "live" if cam_url else ("thumbnail" if last_thumb_uploaded else "none")
                 tel["camera_frames"] = rtsp_grabber.frames_uploaded
                 bus_post(

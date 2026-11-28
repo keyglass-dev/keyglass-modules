@@ -1,6 +1,6 @@
 -- Keyglass v2 System Volume & Mute HUD (`host-volume-osd` v3.0.0)
 -- Pure sandboxed Lua — zero Python required! Subscribes to native `host/audio/volume`
--- published by `openfluxd` on both macOS (CoreAudio) and Windows (CoreAudio COM) and
+-- published by `keyglassd` on both macOS (CoreAudio) and Windows (CoreAudio COM) and
 -- emits a sleek meter pill via `ui/toast` whenever volume or mute changes.
 
 local last_level = nil
