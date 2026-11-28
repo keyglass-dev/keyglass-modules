@@ -11,6 +11,7 @@ import os
 import shutil
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -268,7 +269,7 @@ class RtspFrameGrabber:
                 "-bufsize", "4000k",
                 "-g", "20",
             ]
-            if os.uname().sysname == "Darwin"
+            if sys.platform == "darwin"
             else [
                 "-c:v", "libx264",
                 "-preset", "ultrafast",
