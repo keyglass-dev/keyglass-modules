@@ -442,7 +442,14 @@ def main():
                 err_txt = str(e)
                 print(f"[prusa] telemetry error: {err_txt}", flush=True)
                 printer_active = False
-                is_sleeping = any(k in err_txt.lower() for k in ("no route", "timed out", "refused", "unreachable"))
+                low = err_txt.lower()
+                is_local_net_blocked = (
+                    sys.platform == "darwin"
+                    and ("errno 65" in low or "no route to host" in low)
+                )
+                is_sleeping = (not is_local_net_blocked) and any(
+                    k in low for k in ("no route", "timed out", "refused", "unreachable")
+                )
                 bus_post(
                     "/v2/bus/pub",
                     {
@@ -450,8 +457,17 @@ def main():
                         "retain": True,
                         "payload": {
                             "name": "Prusa CORE One",
-                            "state": "SLEEPING" if is_sleeping else "OFFLINE",
-                            "job_name": "Printer powered off" if is_sleeping else err_txt[:36],
+                            "state": "OFFLINE" if is_local_net_blocked else ("SLEEPING" if is_sleeping else "OFFLINE"),
+                            "job_name": (
+                                "Local Network blocked"
+                                if is_local_net_blocked
+                                else ("Printer powered off" if is_sleeping else err_txt[:36])
+                            ),
+                            "last_error": (
+                                "macOS blocked Local Network access (Errno 65) — enable Keyglass Studio in System Settings → Privacy & Security → Local Network"
+                                if is_local_net_blocked
+                                else (None if is_sleeping else err_txt)
+                            ),
                             "progress": 0,
                             "nozzle_temp": 0,
                             "nozzle_target": 0,
