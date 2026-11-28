@@ -11,6 +11,7 @@ transparent and your underlying `bg-media` background image or video plays unint
 import http.client
 import json
 import os
+import sys
 import shutil
 import ssl
 import subprocess
@@ -125,7 +126,7 @@ def main():
                 "-bufsize", "5000k",
                 "-g", str(fps),
             ]
-            if os.uname().sysname == "Darwin"
+            if sys.platform == "darwin"
             else [
                 "-c:v", "libx264",
                 "-preset", "ultrafast",

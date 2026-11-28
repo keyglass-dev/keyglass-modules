@@ -14,7 +14,6 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/wow-key-faces"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-discord_url = "https://discord.gg/keyglass"
 changelog = "Import existing Myslot bindings as app-scoped, modifier-aware key faces."
 
 maturity = "alpha"

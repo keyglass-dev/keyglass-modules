@@ -15,7 +15,6 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/host-volume-osd"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-discord_url = "https://discord.gg/keyglass"
 changelog = "3.0.0: Converted to a pure sandboxed Lua module subscribing to native host/audio/volume (zero Python dependency on macOS and Windows)."
 
 maturity = "stable"

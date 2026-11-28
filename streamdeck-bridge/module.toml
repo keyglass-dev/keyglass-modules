@@ -16,7 +16,6 @@ dynamic_actions = true
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/streamdeck-bridge"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-discord_url = "https://discord.gg/keyglass"
 changelog = "v2.1.0: Declares its buttons as bindable key actions itself (dynamic_actions), instead of Keyglass special-casing Stream Deck. Needs a Keyglass build with dynamic_actions support."
 
 maturity = "beta"
