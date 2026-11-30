@@ -1,6 +1,6 @@
 # 3D Water Ripple
 
-`v2.1.0` · **Optional Module** · Sandboxed Lua (runs on keyboard)
+`v2.1.1` · **Optional Module** · Sandboxed Lua (runs on keyboard)
 
 ![3D Water Ripple animated preview](preview.gif)
 

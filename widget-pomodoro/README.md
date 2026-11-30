@@ -1,6 +1,6 @@
 # Pomodoro Timer
 
-`v2.0.1` · **Optional Module** · Sandboxed Lua (runs on keyboard)
+`v2.1.0` · **Optional Module** · Sandboxed Lua (runs on keyboard)
 
 ![Pomodoro Timer preview](preview.png)
 
@@ -14,8 +14,10 @@ Keyboard-standalone Pomodoro focus timer that emits a celebratory surface impuls
 
 Bind any of these actions to a physical key in **Keyglass Studio → QMK Keymap → Module Actions**:
 
-- **Start / Pause** (`toggle`, tap)
-- **Reset Timer** (`reset`, tap)
+- **Start / Pause** (`toggle`, tap): starts a session, pauses or resumes it, or starts the next one after a session completes.
+- **Reset Timer** (`reset`, tap): stops the timer and resets it to the full focus duration.
+
+The timer starts paused. Its state is on retained `modules/widget-pomodoro/state`: `{ status = "ready" | "running" | "paused" | "completed", remaining_sec, total_sec }`.
 
 ## Runtime & Permissions
 

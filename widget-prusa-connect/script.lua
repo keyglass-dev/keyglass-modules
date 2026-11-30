@@ -1,7 +1,8 @@
 -- Prusa Connect / PrusaLink Live Widget (`widget-prusa-connect`)
--- Supports 0.5x..3x responsive top-bar tile layouts, configurable Hold-to-Peek camera key,
--- optional automatic live video while printing (`off` | `popup` | `background`),
--- centered hardware H.264 popup via `ctx:stream_rect(...)`, and `ui/toast` print-completion alerts!
+-- Responsive 0.5x..2x top-bar tile, a Camera Glance popup while the key bound to its action is
+-- held (retained `modules/prusa-connect/peek`), optional live video while printing
+-- (`off` | `tile` | `popup` | `background`), a hardware H.264 popup via `ctx:stream_rect(...)`,
+-- and `ui/toast` print-completion alerts.
 
 local status = {
   state = "OFFLINE",
@@ -21,6 +22,8 @@ local status = {
 
 local peeking = false
 local anim_t = 0.0
+local snapshot_image = nil -- resolved `media://` camera snapshot or print thumbnail
+local resolve_wait = 0.0
 local stream_live = false
 local last_printer_state = ""
 
@@ -43,6 +46,19 @@ local function active_video_mode()
   return "off"
 end
 
+-- The helper uploads snapshots as `media://prusa_cam_live.jpg`; resolve it for whichever side
+-- this runs on (the computer's media library or the keyboard's).
+local function resolve_snapshot()
+  local ref = tostring(status.camera_image or "")
+  if #ref > 0 and module.resolve_asset then
+    snapshot_image = module.resolve_asset(ref)
+  elseif not module.resolve_asset and #tostring(status.camera_kb_path or "") > 0 then
+    snapshot_image = status.camera_kb_path -- runtimes without module.resolve_asset
+  else
+    snapshot_image = nil
+  end
+end
+
 local function fmt_eta(mins)
   local m = math.floor((tonumber(mins) or 0) + 0.5)
   if m <= 0 then return "--" end
@@ -57,7 +73,10 @@ function on_init()
   if type(s) == "table" then
     status = s
     last_printer_state = string.upper(tostring(s.state or ""))
+    resolve_snapshot()
   end
+  local p = bus.get("modules/prusa-connect/peek")
+  peeking = type(p) == "table" and p.active == true
   local st = bus.get("modules/streams/prusa-cam")
   if type(st) == "table" and st.active == true then
     stream_live = true
@@ -73,7 +92,7 @@ function on_event(topic, payload)
         id = "prusa-complete",
         icon = "check",
         title = "Print Complete!",
-        subtitle = job,
+        message = job,
         color = "#58f29c",
         duration_ms = 6000,
       }, false)
@@ -82,23 +101,31 @@ function on_event(topic, payload)
         id = "prusa-error",
         icon = "alert",
         title = "Printer Attention Required",
-        subtitle = tostring(payload.name or "Prusa"),
+        message = tostring(payload.name or "Prusa"),
         color = "#ff5c6c",
         duration_ms = 6000,
       }, false)
     end
     last_printer_state = next_state
     status = payload
+    resolve_snapshot()
   elseif topic == "modules/streams/prusa-cam" then
     stream_live = (type(payload) == "table" and payload.active == true)
   elseif topic == "modules/prusa-connect/peek" and type(payload) == "table" then
-    local next_p = (payload.active == true)
-    peeking = next_p
+    peeking = (payload.active == true)
   end
 end
 
-function on_tick(dt)
+function on_update(dt)
   anim_t = anim_t + dt
+  -- The first snapshot can land after the status that names it; look again once a second.
+  if snapshot_image == nil and #tostring(status.camera_image or "") > 0 then
+    resolve_wait = resolve_wait + dt
+    if resolve_wait >= 1.0 then
+      resolve_wait = 0.0
+      resolve_snapshot()
+    end
+  end
 end
 
 function on_render(ctx, stage)
@@ -206,17 +233,14 @@ function on_render(ctx, stage)
     ctx:text(r.x + r.w - pad_x, ty, string.format("BED %d/%d°C", bed, bed_t), wide and 19 or 16, { 0.68, 0.86, 1.0, 0.96 }, "right")
 
   elseif stage == "world_overlay" and vmode == "popup" then
-    -- Sleek centered Camera Popup card (either on Hold Peek Key or Auto-While-Printing)!
+    -- Centered camera popup: Camera Glance (held key) or automatic while printing.
     local ox, oy, ow, oh = 360, 225, 1200, 740
     ctx:round_rect(ox, oy, ow, oh, 24, { 0.03, 0.05, 0.09, 0.94 }, 2.5, orange)
 
     local img_x, img_y, img_w, img_h = ox + 20, oy + 62, ow - 40, oh - 134
     ctx:round_rect(img_x, img_y, img_w, img_h, 14, { 0.07, 0.09, 0.14, 1.0 }, 1.0, { 1, 1, 1, 0.12 })
 
-    local cam_path = tostring(status.camera_kb_path or "")
-    if type(status.camera_path) == "string" and #status.camera_path > 0 and string.sub(module.dir(), 1, 5) ~= "/usr/" and string.sub(module.dir(), 1, 6) ~= "/home/" then
-      cam_path = status.camera_path
-    end
+    local cam_path = snapshot_image or ""
     local cmode = tostring(status.camera_mode or "")
     if stream_live and ctx.stream_rect then
       -- Live 20 FPS hardware-decoded H.264 right inside the popup rectangle!

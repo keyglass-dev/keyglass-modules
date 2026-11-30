@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare a portable KeyGlass module from a plain-text Myslot export."""
+"""Prepare a WoW Key Faces module folder from a plain-text Myslot export.
+
+Studio and `fluxctl modules binding-layout wow-key-faces --import` run this through
+`binding_import.py` against the installed module. Run it directly only to prepare a separate
+folder, e.g. an isolated preview sandbox (`--target`).
+"""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +21,6 @@ from myslot import ExportError, MAX_EXPORT_BYTES, decode_export
 
 MODULE_ID = "wow-key-faces"
 SOURCE = Path(__file__).resolve().parents[1]
-DEFAULT_TARGET = Path.home() / ".local/share/keyglass/v2/modules/local" / MODULE_ID
 FLAVORS = {"forever", "retail", "classic", "tbc", "wrath", "cata", "mop"}
 MAX_ASSET_BYTES = 128 * 1024
 
@@ -166,7 +170,9 @@ def import_layout(source: Path, target: Path, flavor: str | None = None):
     if not script.exists():
         shutil.copyfile(SOURCE / "script.lua", script)
     else:
-        script.touch()  # KeyGlass watches the entrypoint mtime, not its data dependencies.
+        # Keyglass reloads a module when its manifest or entrypoint changes, not its data/; touch
+        # the entrypoint so the running module picks up the new layout.
+        script.touch()
     if not manifest.exists():
         shutil.copyfile(SOURCE / "module.toml", manifest)
     return {
@@ -185,8 +191,9 @@ def main():
     parser.add_argument(
         "--target",
         type=Path,
-        default=DEFAULT_TARGET,
-        help="destination wow-key-faces directory",
+        required=True,
+        help="destination wow-key-faces directory (to import into the installed module, use "
+        "`fluxctl modules binding-layout wow-key-faces --import FILE` instead)",
     )
     parser.add_argument(
         "--flavor",

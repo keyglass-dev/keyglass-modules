@@ -1,249 +1,324 @@
 #!/usr/bin/env python3
-"""
-Keyglass v2 Live Stream Background Host Service (`bg-stream`)
-Streams YouTube, Twitch, HLS (.m3u8), RTSP, or any ffmpeg-readable video directly over
-Keyglass v2's `CH_MEDIA` live H.264 channel (`POST /v2/streams/bg-stream`) into the
-keyboard's RK3566 hardware `rkmpp` VPU decoder at 1080p 30-60 FPS with ZERO disk writes!
+"""Live Stream Background host helper (`bg-stream`).
 
-When idle, stopped, or offline, closes the stream immediately so `bg-stream` is 100%
-transparent and your underlying `bg-media` background image or video plays uninterrupted!
+Turns a YouTube/Twitch page (through yt-dlp) or any URL/file FFmpeg can read (HLS, RTSP, RTMP,
+MP4...) into a low-latency H.264 stream and pushes it to Keyglass with
+`POST /v2/streams/bg-stream`. The keyboard decodes it in hardware; the module's Lua side shows
+it as the background only while the stream is live, so the normal background shows otherwise.
+
+Everything it needs comes from keyglassd's environment (see "Recipe D" in making-modules.md):
+KEYGLASS_BUS_URL / KEYGLASS_BUS_TOKEN for the bus, KEYGLASS_CONFIG_JSON for settings,
+KEYGLASS_FFMPEG for the FFmpeg bundled with Keyglass, and PATH for yt-dlp.
+
+The module's Stop / Reconnect key actions arrive on `modules/bg-stream/command`; the helper
+reports what it is doing on retained `modules/bg-stream/state`.
 """
 import http.client
 import json
 import os
-import sys
 import shutil
 import ssl
 import subprocess
+import sys
+import threading
 import time
-from urllib.parse import urlparse
+import urllib.parse
+import urllib.request
 
-BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "https://127.0.0.1:52323")
-CONFIG_JSON = os.environ.get("KEYGLASS_CONFIG_JSON") or os.environ.get("KEYGLASS_MODULE_CONFIG") or "{}"
+MODULE_ID = os.environ.get("KEYGLASS_MODULE_ID", "bg-stream")
+BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
+BUS_TOKEN = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
 STREAM_NAME = "bg-stream"
-SSL_CTX = ssl._create_unverified_context()
+COMMAND_TOPIC = f"modules/{MODULE_ID}/command"
+STATE_TOPIC = f"modules/{MODULE_ID}/state"
+_BUS = urllib.parse.urlparse(BUS_URL)
+# keyglassd's HTTPS listener (if used) has a self-signed certificate for 127.0.0.1.
+SSL_CTX = ssl._create_unverified_context() if _BUS.scheme == "https" else None
 
 
-def load_token() -> str:
-    env_tok = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
-    if env_tok:
-        return env_tok
-    p = os.path.expanduser("~/.local/share/keyglass/config/desktop_token.txt")
+def log(msg: str):
+    print(f"[bg-stream] {msg}", flush=True)
+
+
+def load_config() -> dict:
     try:
-        with open(p, "r", encoding="utf-8") as f:
-            return f.read().strip()
-    except Exception:
-        return ""
+        cfg = json.loads(os.environ.get("KEYGLASS_CONFIG_JSON") or "{}")
+        return cfg if isinstance(cfg, dict) else {}
+    except ValueError:
+        return {}
 
 
-def find_bin(name: str) -> str | None:
-    found = shutil.which(name)
-    if found:
-        return found
-    for prefix in ("/opt/homebrew/bin", "/usr/local/bin", os.path.expanduser("~/.local/bin")):
-        cand = os.path.join(prefix, name)
-        if os.path.isfile(cand) and os.access(cand, os.X_OK):
-            return cand
-    return None
+def auth_headers(extra=None) -> dict:
+    h = dict(extra or {})
+    if BUS_TOKEN:
+        h["Authorization"] = f"Bearer {BUS_TOKEN}"
+    return h
 
 
-def is_direct_stream(raw_url: str) -> bool:
-    u = raw_url.strip()
-    low = u.lower()
-    return (
-        low.startswith("rtsp://")
-        or low.startswith("rtmp://")
-        or low.startswith("udp://")
-        or low.endswith(".m3u8")
-        or low.endswith(".mp4")
-        or low.endswith(".mkv")
-        or low.endswith(".webm")
-        or ".m3u8?" in low
-        or os.path.isfile(u)
+def bus_request(method: str, path: str, body=None, timeout: float = 5.0):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(
+        f"{BUS_URL}{path}",
+        data=data,
+        method=method,
+        headers=auth_headers({"Content-Type": "application/json"} if data else None),
     )
+    with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
+        raw = r.read()
+    return json.loads(raw.decode("utf-8")) if raw else None
+
+
+def publish_state(state: str, **detail):
+    try:
+        bus_request(
+            "POST",
+            "/v2/bus/pub",
+            {"topic": STATE_TOPIC, "retain": True, "payload": {"state": state, **detail}},
+        )
+    except Exception as e:  # The bus may not be up yet; state is best-effort.
+        log(f"could not publish state: {e}")
 
 
 def close_remote_stream():
-    parsed = urlparse(BUS_URL)
-    tok = load_token()
     try:
-        conn = (
-            http.client.HTTPSConnection(parsed.hostname, parsed.port, context=SSL_CTX, timeout=3)
-            if parsed.scheme == "https"
-            else http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=3)
-        )
-        headers = {"Authorization": f"Bearer {tok}"} if tok else {}
-        conn.request("DELETE", f"/v2/streams/{STREAM_NAME}", headers=headers)
-        conn.getresponse().read()
-        conn.close()
+        bus_request("DELETE", f"/v2/streams/{STREAM_NAME}", timeout=3)
     except Exception:
         pass
 
 
-def main():
-    try:
-        cfg = json.loads(CONFIG_JSON)
-    except Exception:
-        cfg = {}
+def find_ffmpeg():
+    bundled = os.environ.get("KEYGLASS_FFMPEG", "").strip()
+    if bundled and os.path.isfile(bundled) and os.access(bundled, os.X_OK):
+        return bundled
+    return shutil.which("ffmpeg")
 
+
+def is_direct_stream(raw_url: str) -> bool:
+    """True for inputs FFmpeg reads itself; everything else goes through yt-dlp."""
+    low = raw_url.strip().lower()
+    path = urllib.parse.urlparse(low).path
+    return (
+        low.startswith(("rtsp://", "rtmp://", "udp://", "srt://"))
+        or path.endswith((".m3u8", ".mp4", ".mkv", ".webm", ".mov", ".ts"))
+        or os.path.isfile(raw_url.strip())
+    )
+
+
+def encoder_args(fps: int) -> list:
+    common = ["-bf", "0", "-g", str(fps)]  # no B-frames: frames decode in arrival order
+    if sys.platform == "darwin":
+        # Apple VideoToolbox hardware encoder.
+        return ["-c:v", "h264_videotoolbox", "-realtime", "true", "-b:v", "2800k",
+                "-maxrate", "3500k", "-bufsize", "5000k", *common]
+    return ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+            "-b:v", "2800k", *common]
+
+
+class Commands:
+    """Follows `modules/bg-stream/command` with the bus's long-poll endpoint."""
+
+    def __init__(self):
+        self.stopped = threading.Event()  # set by "stop", cleared by "reconnect"
+        self.restart = threading.Event()  # interrupts the current stream
+        self._seq = None
+
+    def run(self):
+        pattern = urllib.parse.quote(COMMAND_TOPIC, safe="")
+        while True:
+            try:
+                since = 0 if self._seq is None else self._seq
+                wait = 0 if self._seq is None else 10_000
+                res = bus_request(
+                    "GET",
+                    f"/v2/bus/events?pattern={pattern}&since_seq={since}&wait_ms={wait}",
+                    timeout=15,
+                )
+                first = self._seq is None
+                self._seq = int(res.get("latest_seq", since))
+                if first:
+                    continue  # Only react to commands sent after we started.
+                for ev in res.get("events", []):
+                    action = (ev.get("payload") or {}).get("action")
+                    if action == "stop":
+                        log("stop requested")
+                        self.stopped.set()
+                        self.restart.set()
+                    elif action == "reconnect":
+                        log("reconnect requested")
+                        self.stopped.clear()
+                        self.restart.set()
+            except Exception:
+                time.sleep(2)
+
+
+def stream_once(raw_url: str, fps: int, ffmpeg: str, ytdlp, commands: Commands) -> int:
+    """Runs one FFmpeg (and maybe yt-dlp) pipeline until it ends or is interrupted."""
+    direct = is_direct_stream(raw_url)
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "warning"]
+    yt_proc = None
+    if direct:
+        low = raw_url.lower()
+        if low.startswith("rtsp://"):
+            cmd += ["-rtsp_transport", "tcp"]
+        elif low.startswith(("http://", "https://")):
+            cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+        if os.path.isfile(raw_url):
+            cmd += ["-re", "-stream_loop", "-1"]  # play local files at real time, looping
+        cmd += ["-i", raw_url]
+        how = "direct"
+    else:
+        # Piping yt-dlp's output into FFmpeg keeps the site's own headers and auth on its requests.
+        yt_cmd = [
+            ytdlp, "--quiet", "--no-warnings", "--no-progress", "--no-playlist",
+            "-f", "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080]/best[height<=1080][vcodec!=none]/best",
+            "-o", "-", raw_url,
+        ]
+        yt_proc = subprocess.Popen(yt_cmd, stdout=subprocess.PIPE)  # stderr -> module log
+        cmd += ["-re", "-i", "pipe:0"]
+        how = "yt-dlp"
+
+    cmd += [
+        "-an",
+        "-vf", f"fps={fps},scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,format=yuv420p",
+        *encoder_args(fps),
+        "-flush_packets", "1",
+        "-f", "h264", "pipe:1",
+    ]
+    # FFmpeg's warnings go straight to the module log (stderr inherited), so a long-running
+    # stream can never stall on a full stderr pipe.
+    proc = subprocess.Popen(
+        cmd,
+        stdin=yt_proc.stdout if yt_proc else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        bufsize=0,
+    )
+    if yt_proc and yt_proc.stdout:
+        yt_proc.stdout.close()
+
+    done = threading.Event()
+
+    def stop_on_command():
+        while not done.is_set():
+            if commands.restart.wait(timeout=0.5):
+                for p in (proc, yt_proc):
+                    if p and p.poll() is None:
+                        p.terminate()
+                return
+
+    threading.Thread(target=stop_on_command, daemon=True).start()
+
+    log(f"streaming 720p@{fps} H.264 ({how}) -> /v2/streams/{STREAM_NAME}")
+    publish_state("streaming", url=raw_url, via=how, fps=fps)
+    sent = 0
+    conn = None
+    try:
+        host, port = _BUS.hostname, _BUS.port
+        conn = (
+            http.client.HTTPSConnection(host, port, context=SSL_CTX, timeout=15)
+            if _BUS.scheme == "https"
+            else http.client.HTTPConnection(host, port, timeout=15)
+        )
+        conn.putrequest("POST", f"/v2/streams/{STREAM_NAME}")
+        conn.putheader("Content-Type", "video/h264")
+        conn.putheader("Transfer-Encoding", "chunked")
+        if BUS_TOKEN:
+            conn.putheader("Authorization", f"Bearer {BUS_TOKEN}")
+        conn.endheaders()
+        # os.read returns whatever FFmpeg flushed, so each frame is sent as soon as it exists.
+        out_fd = proc.stdout.fileno()
+        while True:
+            chunk = os.read(out_fd, 16384)
+            if not chunk:
+                break
+            sent += len(chunk)
+            conn.send(f"{len(chunk):x}\r\n".encode("ascii") + chunk + b"\r\n")
+        conn.send(b"0\r\n\r\n")
+        try:
+            conn.getresponse().read()
+        except Exception:
+            pass
+    except Exception as e:
+        log(f"stream ended after {sent} bytes: {e}")
+    finally:
+        done.set()
+        if conn is not None:
+            conn.close()
+        for p in (proc, yt_proc):
+            if p is None:
+                continue
+            try:
+                p.terminate()
+                p.wait(timeout=2)
+            except Exception:
+                p.kill()
+        close_remote_stream()
+    return sent
+
+
+def wait_for_bus(max_s: float = 60.0):
+    """keyglassd may start helpers just before its HTTP API is listening."""
+    deadline = time.monotonic() + max_s
+    while time.monotonic() < deadline:
+        try:
+            bus_request("GET", "/v2/bus/retained?pattern=" + urllib.parse.quote(STATE_TOPIC, safe=""), timeout=2)
+            return
+        except Exception:
+            time.sleep(0.5)
+
+
+def idle_forever(reason: str):
+    """Nothing to do until settings change (keyglassd restarts the helper then)."""
+    log(reason)
+    while True:
+        time.sleep(3600)
+
+
+def main():
+    wait_for_bus()
+    cfg = load_config()
     raw_url = str(cfg.get("stream_url") or "").strip()
     active = cfg.get("active", True) is not False
-    fps = max(10, min(60, int(float(cfg.get("fps") or 30))))
+    try:
+        fps = max(10, min(60, int(float(cfg.get("fps") or 30))))
+    except (TypeError, ValueError):
+        fps = 30
 
     close_remote_stream()
     if not active or not raw_url:
-        print("[bg-stream] idle (no stream_url — 100% transparent)", flush=True)
-        while True:
-            time.sleep(5)
+        publish_state("idle", reason="disabled" if not active else "no stream URL")
+        idle_forever("idle: no stream URL set or stream disabled")
 
-    ffmpeg = find_bin("ffmpeg")
+    ffmpeg = find_ffmpeg()
     if not ffmpeg:
-        print("[bg-stream] ffmpeg not found", flush=True)
-        while True:
-            time.sleep(10)
+        publish_state("error", error="FFmpeg not found")
+        idle_forever(
+            "FFmpeg not found: this Keyglass build has none bundled and none is on PATH "
+            f"({os.environ.get('PATH', '')}). Install FFmpeg (e.g. `brew install ffmpeg`, "
+            "`winget install ffmpeg`, or your Linux package manager)."
+        )
+    ytdlp = shutil.which("yt-dlp")
+    if not is_direct_stream(raw_url) and not ytdlp:
+        publish_state("error", error="yt-dlp not found")
+        idle_forever(
+            "yt-dlp not found on PATH; it's needed for YouTube/Twitch pages. Install it "
+            "(e.g. `brew install yt-dlp`, `pipx install yt-dlp`, or `winget install yt-dlp`), "
+            "or use a direct HLS/RTSP URL."
+        )
 
-    parsed = urlparse(BUS_URL)
-    ytdlp = find_bin("yt-dlp")
-
+    commands = Commands()
+    threading.Thread(target=commands.run, daemon=True).start()
     while True:
-        direct = is_direct_stream(raw_url)
-        if not direct and not ytdlp:
-            print("[bg-stream] yt-dlp not found (brew install yt-dlp)", flush=True)
-            close_remote_stream()
-            time.sleep(10)
+        if commands.stopped.is_set():
+            publish_state("stopped")
+            while commands.stopped.is_set():
+                time.sleep(0.5)
+        commands.restart.clear()
+        sent = stream_once(raw_url, fps, ffmpeg, ytdlp, commands)
+        if commands.restart.is_set():
             continue
-
-        # Hardware Apple VideoToolbox H.264 on macOS (<1% CPU!):
-        # -bf 0 disables B-frame reordering (eliminates back-and-forth jitter/skipping!)
-        # 1280x720 cuts Mali-G52 NV12 upload bandwidth by 2.3x for locked butter-smooth playback!
-        vcodec = (
-            [
-                "-c:v", "h264_videotoolbox",
-                "-realtime", "true",
-                "-bf", "0",
-                "-b:v", "2800k",
-                "-maxrate", "3500k",
-                "-bufsize", "5000k",
-                "-g", str(fps),
-            ]
-            if sys.platform == "darwin"
-            else [
-                "-c:v", "libx264",
-                "-preset", "ultrafast",
-                "-tune", "zerolatency",
-                "-bf", "0",
-                "-b:v", "2800k",
-                "-g", str(fps),
-            ]
-        )
-        cmd = [ffmpeg, "-hide_banner", "-loglevel", "warning", "-re"]
-        yt_proc = None
-        if direct:
-            if raw_url.lower().startswith("rtsp://"):
-                cmd += ["-rtsp_transport", "tcp"]
-            elif raw_url.lower().startswith("http://") or raw_url.lower().startswith("https://"):
-                cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
-            cmd += ["-i", raw_url]
-            how = "direct"
-        else:
-            # Pipe `yt-dlp -o -` directly into ffmpeg stdin so YouTube/Twitch auth, TLS
-            # fingerprint, and HLS segment headers never hit 403 Forbidden!
-            yt_cmd = [
-                ytdlp,
-                "--no-warnings",
-                "--no-playlist",
-                "-f",
-                "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080]/best[height<=1080][vcodec!=none]/best",
-                "-o",
-                "-",
-                raw_url,
-            ]
-            yt_proc = subprocess.Popen(yt_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            cmd += ["-i", "pipe:0"]
-            how = "yt-dlp pipe"
-
-        cmd += [
-            "-an",
-            "-vf",
-            f"fps={fps},scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,format=yuv420p",
-            *vcodec,
-            "-flush_packets", "1",
-            "-f",
-            "h264",
-            "pipe:1",
-        ]
-
-        print(f"[bg-stream] streaming live 720p@{fps}fps H.264 ({how}, low-latency flush) -> /v2/streams/{STREAM_NAME}", flush=True)
-        proc = subprocess.Popen(
-            cmd,
-            stdin=yt_proc.stdout if yt_proc is not None else subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            bufsize=0,
-        )
-        if yt_proc is not None and yt_proc.stdout is not None:
-            yt_proc.stdout.close()
-
-        tok = load_token()
-        conn = None
-        bytes_sent = 0
-        try:
-            conn = (
-                http.client.HTTPSConnection(parsed.hostname, parsed.port, context=SSL_CTX, timeout=15)
-                if parsed.scheme == "https"
-                else http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=15)
-            )
-            conn.putrequest("POST", f"/v2/streams/{STREAM_NAME}")
-            conn.putheader("Content-Type", "video/h264")
-            conn.putheader("Transfer-Encoding", "chunked")
-            if tok:
-                conn.putheader("Authorization", f"Bearer {tok}")
-            conn.endheaders()
-
-            # Use unbuffered os.read() so EVERY single flushed H.264 frame is sent the
-            # millisecond ffmpeg emits it (no 32KB Python BufferedReader frame batching!).
-            out_fd = proc.stdout.fileno()
-            while True:
-                chunk = os.read(out_fd, 16384)
-                if not chunk:
-                    break
-                bytes_sent += len(chunk)
-                header = f"{len(chunk):x}\r\n".encode("ascii")
-                conn.send(header + chunk + b"\r\n")
-            conn.send(b"0\r\n\r\n")
-            try:
-                conn.getresponse().read()
-            except Exception:
-                pass
-        except Exception as e:
-            print(f"[bg-stream] stream pipe ended after {bytes_sent} B: {e}", flush=True)
-        finally:
-            if conn is not None:
-                try:
-                    conn.close()
-                except Exception:
-                    pass
-            for p in (proc, yt_proc):
-                if p is not None:
-                    try:
-                        p.terminate()
-                        p.wait(timeout=2)
-                    except Exception:
-                        try:
-                            p.kill()
-                        except Exception:
-                            pass
-            if bytes_sent == 0:
-                err_txt = ""
-                try:
-                    err_txt = (proc.stderr.read() or b"").decode("utf-8", "ignore").strip()
-                except Exception:
-                    pass
-                if err_txt:
-                    print(f"[bg-stream] ffmpeg stderr: {err_txt.splitlines()[-1]}", flush=True)
-            close_remote_stream()
-            print(f"[bg-stream] stream closed ({bytes_sent} B sent) — returning to 100% transparent", flush=True)
-        time.sleep(4)
+        publish_state("offline", bytes_sent=sent)
+        log(f"stream closed ({sent} bytes sent); retrying shortly")
+        commands.restart.wait(timeout=5)
 
 
 if __name__ == "__main__":

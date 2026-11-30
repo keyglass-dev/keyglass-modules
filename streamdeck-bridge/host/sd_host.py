@@ -6,33 +6,69 @@ Runs real Elgato `.sdPlugin` packages using Elgato's official Stream Deck WebSoc
 (pure Python stdlib RFC 6455 WebSocket server — zero external pip dependencies!), including full
 Property Inspector (`registerPropertyInspector`, `sendToPlugin`, `sendToPropertyInspector`,
 `getSettings`, `setSettings`, `getGlobalSettings`, `setGlobalSettings`) AND built-in native actions.
+
+Platforms: plugins are started from the code path their manifest gives for this OS
+(`CodePathMac` on macOS, `CodePathWin` on Windows, else `CodePath`), and told the platform
+honestly. Elgato only ships Stream Deck for macOS and Windows, so on Linux only plugins with a
+plain Node/Python `CodePath` can work, and many still assume macOS or Windows.
+
+Paths come from keyglassd's environment (see "Recipe D" in making-modules.md): imported plugins
+and `buttons.json` live in Keyglass's Stream Deck folder under KEYGLASS_DATA_DIR (Studio's
+Stream Deck view writes them), plugins' global settings in this module's KEYGLASS_MODULE_DATA_DIR,
+and node/python are found on PATH.
 """
 
 import base64
 import hashlib
 import json
 import os
+import platform
 import shutil
 import socket
 import ssl
 import struct
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
+import webbrowser
 
 BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
 BUS_TOKEN = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
 SSL_CTX = ssl._create_unverified_context() if BUS_URL.startswith("https://") else None
 
-DATA_ROOT = os.path.expanduser("~/.local/share/keyglass")
-SD_ROOT = os.path.join(DATA_ROOT, "v2", "streamdeck")
+
+def _keyglass_data_dir() -> str:
+    data = os.environ.get("KEYGLASS_DATA_DIR", "").strip()
+    if data:
+        return data
+    # keyglassd builds without KEYGLASS_DATA_DIR used this same rule.
+    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
+        return os.path.join(os.environ["LOCALAPPDATA"], "keyglass")
+    return os.path.join(os.path.expanduser("~"), ".local", "share", "keyglass")
+
+
+DATA_ROOT = _keyglass_data_dir()
+SD_ROOT = os.path.join(DATA_ROOT, "v2", "streamdeck")  # shared with Studio's Stream Deck view
 PLUGINS_DIR = os.path.join(SD_ROOT, "plugins")
 BUTTONS_PATH = os.path.join(SD_ROOT, "buttons.json")
-GLOBAL_SETTINGS_PATH = os.path.join(SD_ROOT, "global_settings.json")
-MEDIA_DIR = os.path.join(DATA_ROOT, "media")
+MEDIA_DIR = os.path.join(DATA_ROOT, "media")  # what `media://` names resolve against
+MODULE_DATA_DIR = os.environ.get("KEYGLASS_MODULE_DATA_DIR", "").strip() or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"
+)
+GLOBAL_SETTINGS_PATH = os.path.join(MODULE_DATA_DIR, "global_settings.json")
+LEGACY_GLOBAL_SETTINGS_PATH = os.path.join(SD_ROOT, "global_settings.json")
 os.makedirs(PLUGINS_DIR, exist_ok=True)
 os.makedirs(MEDIA_DIR, exist_ok=True)
+os.makedirs(MODULE_DATA_DIR, exist_ok=True)
+
+if sys.platform == "darwin":
+    SD_PLATFORM, CODE_PATH_KEYS = "mac", ("CodePathMac", "CodePath")
+elif sys.platform == "win32":
+    SD_PLATFORM, CODE_PATH_KEYS = "windows", ("CodePathWin", "CodePath")
+else:
+    SD_PLATFORM, CODE_PATH_KEYS = "linux", ("CodePath",)
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -151,6 +187,12 @@ class StreamDeckHost:
         self._load_global_settings()
 
     def _load_global_settings(self):
+        # Earlier versions kept plugins' global settings beside buttons.json; move them once.
+        if not os.path.isfile(GLOBAL_SETTINGS_PATH) and os.path.isfile(LEGACY_GLOBAL_SETTINGS_PATH):
+            try:
+                shutil.copyfile(LEGACY_GLOBAL_SETTINGS_PATH, GLOBAL_SETTINGS_PATH)
+            except OSError:
+                pass
         try:
             with open(GLOBAL_SETTINGS_PATH, "r", encoding="utf-8") as f:
                 self.global_settings = json.load(f) or {}
@@ -634,8 +676,9 @@ class StreamDeckHost:
             try:
                 with open(mpath, "r", encoding="utf-8") as f:
                     m = json.load(f)
-                code_rel = m.get("CodePathMac") or m.get("CodePath")
+                code_rel = next((m[k] for k in CODE_PATH_KEYS if m.get(k)), None)
                 if not code_rel:
+                    print(f"[streamdeck] '{pid}' has no plugin code for {SD_PLATFORM} ({'/'.join(CODE_PATH_KEYS)})", flush=True)
                     continue
                 # HTML-based plugins (`index.html` / `app.html`) run inside KeyGlass WebView, not subprocess!
                 if code_rel.lower().endswith((".html", ".htm")):
@@ -644,7 +687,7 @@ class StreamDeckHost:
                 if not os.path.isfile(code_abs):
                     continue
                 info_json = json.dumps({
-                    "application": {"language": "en", "platform": "mac", "platformVersion": "14.0", "version": "6.5.0"},
+                    "application": {"language": "en", "platform": SD_PLATFORM, "platformVersion": platform.release(), "version": "6.5.0"},
                     "plugin": {"uuid": pid, "version": m.get("Version", "1.0.0")},
                     "devicePixelRatio": 2,
                     "devices": [{"id": "keyglass-main", "name": "KeyGlass", "size": {"columns": 15, "rows": 6}, "type": 0}],
@@ -655,15 +698,25 @@ class StreamDeckHost:
                     "-registerEvent", "registerPlugin",
                     "-info", info_json,
                 ]
-                if code_abs.endswith(".js") or code_abs.endswith(".mjs"):
-                    node = shutil.which("node") or "/opt/homebrew/bin/node"
+                if code_abs.endswith((".js", ".mjs", ".cjs")):
+                    node = shutil.which("node")
+                    if not node:
+                        print(
+                            f"[streamdeck] '{pid}' is a Node.js plugin, but `node` isn't on PATH "
+                            f"({os.environ.get('PATH', '')}). Install Node.js (e.g. `brew install node` "
+                            "or `winget install OpenJS.NodeJS`).",
+                            flush=True,
+                        )
+                        continue
                     cmd = [node, code_abs] + args
                 elif code_abs.endswith(".py"):
-                    cmd = ["python3", code_abs] + args
+                    cmd = [sys.executable, code_abs] + args
                 else:
-                    os.chmod(code_abs, 0o755)
+                    if sys.platform != "win32" and not os.access(code_abs, os.X_OK):
+                        os.chmod(code_abs, 0o755)
                     cmd = [code_abs] + args
-                proc = subprocess.Popen(cmd, cwd=pdir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                # Plugin errors (stderr) go to this module's log; stdout is usually chatty.
+                proc = subprocess.Popen(cmd, cwd=pdir, stdout=subprocess.DEVNULL)
                 self.plugin_procs[pid] = proc
                 print(f"[streamdeck] launched .sdPlugin '{pid}' (pid={proc.pid})", flush=True)
             except Exception as e:
@@ -693,21 +746,21 @@ class StreamDeckHost:
             if auuid == "builtin.open_url":
                 url = str(settings.get("url", "")).strip()
                 if url:
-                    subprocess.Popen(["open", url])
+                    webbrowser.open(url)
             elif auuid == "builtin.launch_app":
                 app = str(settings.get("app", "")).strip()
                 if app:
-                    subprocess.Popen(["open", "-a", app])
+                    launch_app(app)
             elif auuid == "builtin.run_command":
                 cmd = str(settings.get("command", "")).strip()
                 if cmd:
-                    subprocess.Popen(["/bin/sh", "-c", cmd])
+                    run_shell(cmd)
             elif auuid == "builtin.toggle_command":
                 nxt = not self.toggle_states.get(button_id, False)
                 self.toggle_states[button_id] = nxt
                 cmd = str(settings.get("on_command" if nxt else "off_command", "")).strip()
                 if cmd:
-                    subprocess.Popen(["/bin/sh", "-c", cmd])
+                    run_shell(cmd)
                 with self.lock:
                     face = self.faces.setdefault(button_id, {})
                     face["title"] = str(settings.get("on_title" if nxt else "off_title", b.get("title", "")))
@@ -741,6 +794,31 @@ class StreamDeckHost:
                 ws_send_text(ws, json.dumps(ev))
             except Exception as e:
                 print(f"[streamdeck] key send to '{pid}' failed: {e}", flush=True)
+
+
+def run_shell(cmd: str):
+    """Runs a user's command line with the OS shell (/bin/sh on macOS/Linux, cmd.exe on Windows)."""
+    try:
+        subprocess.Popen(cmd, shell=True)
+    except OSError as e:
+        print(f"[streamdeck] command failed: {e}", flush=True)
+
+
+def launch_app(app: str):
+    """Opens an application by name or path."""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", "-a", app])
+        elif sys.platform == "win32":
+            os.startfile(app)  # a path, or a name registered with Windows (App Paths)
+        else:
+            exe = shutil.which(app)
+            if exe:
+                subprocess.Popen([exe])
+            else:
+                subprocess.Popen(["gtk-launch", app])  # a .desktop application id
+    except OSError as e:
+        print(f"[streamdeck] couldn't launch {app!r}: {e}", flush=True)
 
 
 def wait_for_bus(max_s: float = 60.0):

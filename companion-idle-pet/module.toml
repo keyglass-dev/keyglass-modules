@@ -1,6 +1,6 @@
 id = "companion-idle-pet"
 name = "Idle Pet Companion"
-version = "2.0.0"
+version = "2.0.1"
 description = "Lives in a top-bar slot, swipes at upper-row typing, gets startled by ripples, and climbs onto keys when idle—sending surface impulses on every paw landing"
 author = "Keyglass"
 category = "companion"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/companion-idle-pet"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "v2.0.1: Declares only the bus topics it uses (dropped keyboard/state and an unpublished state topic). v2.0.0: Initial standalone Keyglass v2 release."
 
 maturity = "beta"
 
@@ -22,8 +22,8 @@ maturity = "beta"
 script = "script.lua"
 
 [channels]
-subscribes = ["input/keys/event", "fx/surface/impulse", "keyboard/state", "modules/companion-idle-pet/command"]
-publishes = ["fx/surface/impulse", "modules/companion-idle-pet/state"]
+subscribes = ["input/keys/event", "fx/surface/impulse", "modules/companion-idle-pet/command"]
+publishes = ["fx/surface/impulse"]
 
 [[settings]]
 key = "pet_name"

@@ -1,7 +1,7 @@
 id = "widget-system-load"
 name = "System Load Widget"
-version = "2.0.0"
-description = "Hybrid CPU, RAM, and GPU telemetry bar that gracefully shows standalone status when host disconnects"
+version = "2.0.1"
+description = "CPU, RAM, GPU, and network telemetry from your computer, with a clear offline state when the computer disconnects"
 author = "Keyglass"
 category = "widget"
 tags = ["system", "cpu", "gpu", "ram", "network", "telemetry", "top-bar"]
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-system-load"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "v2.0.1: Shows \"Computer not connected\" when the computer disconnects instead of freezing the last readings (as the description promised). v2.0.0: Initial standalone Keyglass v2 release."
 
 maturity = "stable"
 

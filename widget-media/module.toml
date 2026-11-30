@@ -1,6 +1,6 @@
 id = "widget-media"
 name = "Now Playing Widget"
-version = "2.0.0"
+version = "2.0.1"
 description = "Displays live host media track, artist, animated equalizer, and playback progress"
 author = "Keyglass"
 category = "widget"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-media"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "v2.0.1: Shows the current track right after loading, and stops showing a playing track when the computer disconnects. v2.0.0: Initial standalone Keyglass v2 release."
 
 maturity = "stable"
 

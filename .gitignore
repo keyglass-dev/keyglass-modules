@@ -1,3 +1,11 @@
+# Python bytecode and tool caches
 __pycache__/
-*.pyc
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# A module's data/ folder holds user data written at runtime; it never ships
+/*/data/
+
 .DS_Store

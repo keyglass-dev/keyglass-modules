@@ -1,6 +1,6 @@
 # Weather Widget
 
-`v2.0.0` · **Optional Module** · Sandboxed Lua (runs on keyboard)
+`v2.0.1` · **Optional Module** · Sandboxed Lua (runs on keyboard)
 
 ![Weather Widget preview](preview.png)
 
@@ -10,7 +10,8 @@ Classic v1-style weather tile with city, local time, sunrise/sunset/AQI, tempera
 
 - **City** (`city`, string)
 - **Use Celsius** (`celsius`, boolean)
-- **Optional Custom API Key** (`api_key`, string)
+
+Keyglass on your computer fetches the weather for **City** in the chosen units and publishes it on `host/weather/current`; the tile draws it. It needs the computer connected, and no API key.
 
 ## Runtime & Permissions
 

@@ -1,26 +1,39 @@
 local total_sec = 25 * 60
 local remaining_sec = 25 * 60
-local running = true
+local running = false -- a session starts only when you press Start / Pause
+
+local function publish_state(status)
+  bus.publish("modules/widget-pomodoro/state", {
+    status = status, -- "ready" | "running" | "paused" | "completed"
+    remaining_sec = math.floor(remaining_sec + 0.5),
+    total_sec = total_sec,
+  }, true)
+end
 
 function on_init()
   local mins = tonumber(module.config().work_minutes) or 25
   total_sec = mins * 60
   remaining_sec = total_sec
+  publish_state("ready")
 end
 
 function on_event(topic, payload)
   if topic == "modules/widget-pomodoro/command" and type(payload) == "table" then
     if payload.action == "toggle" then
+      if remaining_sec <= 0 then remaining_sec = total_sec end -- start the next session
       running = not running
+      publish_state(running and "running" or "paused")
       bus.publish("ui/toast", {
         id = "pomodoro",
-        icon = "play",
+        icon = "play", -- ui-osd-toast has no pause glyph
         title = running and "Pomodoro Started" or "Pomodoro Paused",
         color = "#ff6b6b",
         duration_ms = 1400,
       }, false)
     elseif payload.action == "reset" then
       remaining_sec = total_sec
+      running = false
+      publish_state("ready")
       bus.publish("ui/toast", {
         id = "pomodoro",
         icon = "bell",
@@ -38,7 +51,7 @@ function on_update(dt)
     remaining_sec = math.max(0, remaining_sec - dt)
     if remaining_sec == 0 then
       running = false
-      bus.publish("modules/widget-pomodoro/state", { status = "completed", remaining_sec = 0 }, true)
+      publish_state("completed")
       bus.publish("ui/toast", {
         id = "pomodoro",
         icon = "check",

@@ -1,6 +1,6 @@
 id = "mqtt-bridge"
 name = "MQTT Buttons & Status"
-version = "0.3.0"
+version = "0.3.1"
 description = "Bind MQTT buttons to any key on any layer, show live MQTT state on the keycaps and a top-bar tile, and appear in Home Assistant as a device with one event entity per button"
 author = "Keyglass"
 license = "MIT OR Apache-2.0"
@@ -16,7 +16,7 @@ dynamic_actions = true
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/mqtt-bridge"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "v0.3.0: Pure Lua: the MQTT client runs in Keyglass itself (host network permission), no Python, so it works on any Mac or Windows PC. v0.2.0: Uses the keycap renderer's built-in glow (needs keys-renderer with rule.glow). v0.1.3: The glow is small and centered on the icon instead of filling the key. v0.1.2: Active keys get a soft back glow that fades in and out (and breathes while a press awaits confirmation) instead of an LED dot and border. v0.1.1: Home Assistant entity ids follow the button id (event.<node>_<id>) via default_entity_id. v0.1.0: First release."
+changelog = "v0.3.1: Node ID docs match the default (keyglass). v0.3.0: Pure Lua: the MQTT client runs in Keyglass itself (host network permission), no Python, so it works on any Mac or Windows PC. v0.2.0: Uses the keycap renderer's built-in glow (needs keys-renderer with rule.glow). v0.1.3: The glow is small and centered on the icon instead of filling the key. v0.1.2: Active keys get a soft back glow that fades in and out (and breathes while a press awaits confirmation) instead of an LED dot and border. v0.1.1: Home Assistant entity ids follow the button id (event.<node>_<id>) via default_entity_id. v0.1.0: First release."
 
 maturity = "alpha"
 
@@ -88,7 +88,7 @@ key = "node_id"
 label = "Node ID"
 kind = "string"
 default = ""
-description = "Names this keyboard in MQTT topics and Home Assistant (default: keyglass_<computer name>). Keep it stable."
+description = "Names this keyboard in MQTT topics and Home Assistant (default: keyglass). Give each keyboard its own if you have several, and keep it stable."
 
 [[settings]]
 key = "device_name"

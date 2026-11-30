@@ -1,10 +1,10 @@
 # System Load Widget
 
-`v2.0.0` · **Optional Module** · Sandboxed Lua (runs on keyboard)
+`v2.0.1` · **Optional Module** · Sandboxed Lua (runs on keyboard)
 
 ![System Load Widget preview](preview.png)
 
-Hybrid CPU, RAM, and GPU telemetry bar that gracefully shows standalone status when host disconnects
+CPU, RAM, GPU, and network telemetry from your computer, with a clear offline state when the computer disconnects. Keyglass on the computer publishes the readings on `host/system/metrics`.
 
 ## Settings
 

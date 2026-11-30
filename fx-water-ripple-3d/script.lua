@@ -7,6 +7,12 @@
 
 local pending_impulses = {}
 local held_keys = {}
+local MAX_PENDING = 32 -- bounds the queue if frames stall; impulses are drained every render
+
+local function queue_impulse(imp)
+  if #pending_impulses >= MAX_PENDING then table.remove(pending_impulses, 1) end
+  table.insert(pending_impulses, imp)
+end
 
 function on_event(topic, payload)
   if topic == "input/keys/event" and type(payload) == "table" then
@@ -23,7 +29,7 @@ function on_event(topic, payload)
       local mode = tostring(module.config().mode or "ripple")
       local radius = (mode == "gentle") and 140.0 or 46.0
       local amp = (mode == "gentle") and 0.5 or 0.9
-      table.insert(pending_impulses, {
+      queue_impulse({
         x = payload.x_px,
         y = payload.y_px,
         radius = radius,
@@ -34,7 +40,7 @@ function on_event(topic, payload)
     local mode = tostring(module.config().mode or "ripple")
     local def_r = (mode == "gentle") and 140.0 or 46.0
     local def_a = (mode == "gentle") and 0.5 or 0.9
-    table.insert(pending_impulses, {
+    queue_impulse({
       x = payload.x or 960,
       y = payload.y or 540,
       radius = payload.radius or def_r,

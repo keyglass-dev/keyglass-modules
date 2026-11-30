@@ -2,8 +2,16 @@
 """Keyglass v2 host-side poller for Prusa Connect Cloud and local PrusaLink printers.
 
 Polls printer telemetry (nozzle/bed temps, job progress, ETA) and fetches camera snapshots
-(faster while the user holds the glance key!), publishing retained status onto `keyglassd`'s
-v2 bus and uploading the live camera JPEG to `/home/root/keyglass/media/prusa_cam_live.jpg`.
+(faster while Camera Glance is open), publishing retained status onto `keyglassd`'s
+v2 bus. An RTSP camera is streamed as live H.264 to `/v2/streams/prusa-cam`; an HTTP snapshot
+camera (or the print's thumbnail) is uploaded to the keyboard as `media://prusa_cam_live.jpg`.
+
+Camera Glance opens when the user's keymap-bound action sets retained
+`modules/prusa-connect/peek` to `{active: true}`; the helper follows that topic with the bus's
+long-poll endpoint instead of polling it.
+
+Uses keyglassd's environment (see "Recipe D" in making-modules.md): KEYGLASS_BUS_URL/TOKEN,
+KEYGLASS_CONFIG_JSON, and KEYGLASS_FFMPEG (falling back to FFmpeg on PATH) for RTSP cameras.
 """
 
 import json
@@ -16,13 +24,19 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
-BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "https://127.0.0.1:52323").rstrip("/")
+BUS_URL = os.environ.get("KEYGLASS_BUS_URL", "http://127.0.0.1:52324").rstrip("/")
 BUS_TOKEN = os.environ.get("KEYGLASS_BUS_TOKEN", "").strip()
 CFG = json.loads(os.environ.get("KEYGLASS_CONFIG_JSON", "{}") or "{}")
+# Printers on the LAN (PrusaLink) commonly use self-signed certificates, and keyglassd's own
+# HTTPS listener (if used) does too, so certificate checks are off for these requests.
 SSL_CTX = ssl._create_unverified_context()
-CAM_LOCAL_PATH = os.path.join(tempfile.gettempdir(), "keyglass_prusa_cam_live.jpg")
+PEEK_TOPIC = "modules/prusa-connect/peek"
+CAM_MEDIA_NAME = "prusa_cam_live.jpg"
+CAM_MEDIA_REF = f"media://{CAM_MEDIA_NAME}"  # resolves on the computer and on the keyboard
+CAM_LOCAL_PATH = os.path.join(tempfile.gettempdir(), "keyglass-prusa-connect", CAM_MEDIA_NAME)
 
 
 def _auth_headers(extra: dict | None = None) -> dict:
@@ -49,7 +63,7 @@ def bus_post(path: str, payload: dict, timeout: float = 5.0):
 
 
 def bus_get_retained(topic: str):
-    url = f"{BUS_URL}/v2/bus/retained?pattern={topic}"
+    url = f"{BUS_URL}/v2/bus/retained?pattern={urllib.parse.quote(topic, safe='')}"
     try:
         req = urllib.request.Request(url, headers=_auth_headers())
         with urllib.request.urlopen(req, context=SSL_CTX, timeout=3.0) as r:
@@ -59,6 +73,44 @@ def bus_get_retained(topic: str):
     except Exception:
         pass
     return None
+
+
+class PeekFollower:
+    """Tracks whether Camera Glance is open from `modules/prusa-connect/peek` events."""
+
+    def __init__(self):
+        self.active = False
+        self.changed = threading.Event()
+
+    def run(self):
+        state = bus_get_retained(PEEK_TOPIC) or {}
+        self._set(bool(state.get("active")) if isinstance(state, dict) else False)
+        seq = None
+        pattern = urllib.parse.quote(PEEK_TOPIC, safe="")
+        while True:
+            try:
+                since = 0 if seq is None else seq
+                wait = 0 if seq is None else 10_000
+                req = urllib.request.Request(
+                    f"{BUS_URL}/v2/bus/events?pattern={pattern}&since_seq={since}&wait_ms={wait}",
+                    headers=_auth_headers(),
+                )
+                with urllib.request.urlopen(req, context=SSL_CTX, timeout=15) as r:
+                    res = json.loads(r.read().decode("utf-8"))
+                first = seq is None
+                seq = int(res.get("latest_seq", since))
+                if first:
+                    continue
+                for ev in res.get("events", []):
+                    p = ev.get("payload")
+                    self._set(isinstance(p, dict) and p.get("active") is True)
+            except Exception:
+                time.sleep(2.0)
+
+    def _set(self, active: bool):
+        if active != self.active:
+            self.active = active
+            self.changed.set()
 
 
 def http_get(url: str, headers: dict, timeout: float = 6.0) -> bytes:
@@ -103,7 +155,7 @@ def fetch_prusa_telemetry(base_url: str, token: str, uuid: str) -> dict:
     st = json.loads(http_get(f"{base}/api/v1/status", headers).decode("utf-8"))
     printer = st.get("printer", {})
     job = st.get("job") or {}
-    printer_name = "Prusa CORE One"
+    printer_name = "PrusaLink"
     try:
         info = json.loads(http_get(f"{base}/api/v1/info", headers).decode("utf-8"))
         printer_name = info.get("name") or info.get("hostname") or printer_name
@@ -147,21 +199,30 @@ def fetch_prusa_telemetry(base_url: str, token: str, uuid: str) -> dict:
 
 
 def find_ffmpeg() -> str:
-    for cand in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", shutil.which("ffmpeg") or ""]:
-        if cand and os.path.isfile(cand):
-            return cand
-    return ""
+    """The FFmpeg bundled with Keyglass if there is one, else FFmpeg on PATH."""
+    bundled = os.environ.get("KEYGLASS_FFMPEG", "").strip()
+    if bundled and os.path.isfile(bundled) and os.access(bundled, os.X_OK):
+        return bundled
+    return shutil.which("ffmpeg") or ""
+
+
+FFMPEG_MISSING = (
+    "FFmpeg not found (needed for RTSP cameras): this Keyglass build bundles none and none is "
+    "on PATH. Install FFmpeg (e.g. `brew install ffmpeg`, `winget install ffmpeg`, or your "
+    "Linux package manager), or use an HTTP snapshot camera URL."
+)
 
 
 def fetch_and_upload_snapshot(cam_url: str, headers: dict, is_live_cam: bool = True):
     if not cam_url:
         return False
     try:
+        os.makedirs(os.path.dirname(CAM_LOCAL_PATH), exist_ok=True)
         tmp = CAM_LOCAL_PATH + ".tmp.jpg"
         if cam_url.lower().startswith("rtsp://"):
             ff = find_ffmpeg()
             if not ff:
-                print("[prusa] ffmpeg not found for RTSP capture", flush=True)
+                print(f"[prusa] {FFMPEG_MISSING}", flush=True)
                 return False
             res = subprocess.run(
                 [
@@ -183,6 +244,8 @@ def fetch_and_upload_snapshot(cam_url: str, headers: dict, is_live_cam: bool = T
             with open(tmp, "wb") as f:
                 f.write(img_bytes)
         os.replace(tmp, CAM_LOCAL_PATH)
+        # Into this computer's media library (for Studio's preview), then onto the keyboard.
+        bus_post("/v2/media/import", {"local_path": CAM_LOCAL_PATH}, timeout=5.0)
         bus_post(
             "/v2/keyboard/upload-media",
             {"local_path": CAM_LOCAL_PATH, "remote_name": "prusa_cam_live.jpg"},
@@ -235,6 +298,8 @@ class RtspFrameGrabber:
             pass
 
     def stop(self):
+        if not self._url and self._proc is None:
+            return  # not streaming; nothing to close
         self._stop.set()
         if self._proc is not None:
             try:
@@ -255,7 +320,7 @@ class RtspFrameGrabber:
 
         ff = find_ffmpeg()
         if not ff:
-            print("[prusa] ffmpeg not found for live H.264 RTSP stream", flush=True)
+            print(f"[prusa] {FFMPEG_MISSING}", flush=True)
             return
         parsed = urlparse(BUS_URL)
         print(f"[prusa] starting live OFV2 H.264 RTSP streamer ({url}) -> /v2/streams/prusa-cam", flush=True)
@@ -300,18 +365,25 @@ class RtspFrameGrabber:
                     cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
                 )
                 self._proc = proc
+                # Drain stderr continuously (keeping the last lines) so FFmpeg can never block
+                # on a full stderr pipe during a long stream.
+                err_lines: list[str] = []
+
+                def drain(stream=proc.stderr, sink=err_lines):
+                    for raw in iter(stream.readline, b""):
+                        sink.append(raw.decode("utf-8", "ignore").rstrip())
+                        del sink[:-5]
+
+                drainer = threading.Thread(target=drain, daemon=True)
+                drainer.start()
 
                 # Wait for the FIRST real H.264 chunk BEFORE opening POST /v2/streams/prusa-cam!
                 out_fd = proc.stdout.fileno()
                 first_chunk = os.read(out_fd, 16384)
                 if not first_chunk:
-                    err_out = ""
-                    try:
-                        err_out = (proc.stderr.read() or b"").decode("utf-8", "ignore").strip()
-                    except Exception:
-                        pass
                     proc.wait(timeout=2.0)
-                    short_err = err_out.splitlines()[0] if err_out else f"ffmpeg exited ({proc.returncode})"
+                    drainer.join(timeout=1.0)
+                    short_err = err_lines[0] if err_lines else f"ffmpeg exited ({proc.returncode})"
                     if short_err != self.last_error:
                         self.last_error = short_err
                         print(f"[prusa] RTSP unavailable ({url}): {short_err}", flush=True)
@@ -378,11 +450,12 @@ def main():
     cam_headers = {}
     rtsp_grabber = RtspFrameGrabber()
     printer_active = False
+    peek = PeekFollower()
+    threading.Thread(target=peek.run, daemon=True).start()
 
     while True:
         now = time.monotonic()
-        peek_state = bus_get_retained("modules/prusa-connect/peek") or {}
-        peeking = bool(peek_state.get("active"))
+        peeking = peek.active
 
         if not api_token and not custom_cam:
             if now - last_tel >= 10.0:
@@ -408,7 +481,8 @@ def main():
                         },
                     },
                 )
-            time.sleep(1.0)
+            peek.changed.wait(timeout=1.0)
+            peek.changed.clear()
             continue
 
         if api_token and (now - last_tel >= poll_sec):
@@ -426,6 +500,7 @@ def main():
                     if fetch_and_upload_snapshot(thumb_url, default_headers, is_live_cam=False):
                         last_thumb_uploaded = thumb_url
                         print(f"[prusa] uploaded print preview thumbnail: {thumb_url}", flush=True)
+                tel["camera_image"] = CAM_MEDIA_REF if os.path.isfile(CAM_LOCAL_PATH) else ""
                 tel["camera_path"] = CAM_LOCAL_PATH if os.path.isfile(CAM_LOCAL_PATH) else ""
                 tel["camera_kb_path"] = "/home/root/keyglass/media/prusa_cam_live.jpg"
                 tel["camera_mode"] = "live" if cam_url else ("thumbnail" if last_thumb_uploaded else "none")
@@ -456,7 +531,7 @@ def main():
                         "topic": "modules/prusa-connect/status",
                         "retain": True,
                         "payload": {
-                            "name": "Prusa CORE One",
+                            "name": "Prusa",
                             "state": "OFFLINE" if is_local_net_blocked else ("SLEEPING" if is_sleeping else "OFFLINE"),
                             "job_name": (
                                 "Local Network blocked"
@@ -477,7 +552,7 @@ def main():
                     },
                 )
 
-        # Persistent ~2.5 FPS RTSP stream while printing or peeking; periodic snapshot for HTTP cams
+        # Live 20 FPS RTSP stream while printing or peeking; periodic snapshots for HTTP cameras
         if cam_url and cam_url.lower().startswith("rtsp://"):
             if printer_active or peeking or not api_token:
                 rtsp_grabber.ensure_running(cam_url)
@@ -490,7 +565,9 @@ def main():
                 last_cam = now
                 fetch_and_upload_snapshot(cam_url, cam_headers, is_live_cam=True)
 
-        time.sleep(0.35 if peeking else 0.75)
+        # Wake early when Camera Glance opens or closes.
+        peek.changed.wait(timeout=0.35 if peeking else 0.75)
+        peek.changed.clear()
 
 
 if __name__ == "__main__":

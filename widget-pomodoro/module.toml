@@ -1,6 +1,6 @@
 id = "widget-pomodoro"
 name = "Pomodoro Timer"
-version = "2.0.1"
+version = "2.1.0"
 description = "Keyboard-standalone Pomodoro focus timer that emits a celebratory surface impulse when a session completes"
 author = "Keyglass"
 category = "widget"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-pomodoro"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "v2.0.1: Sharper session progress pill and verified registry update flow."
+changelog = "v2.1.0: Starts paused, so a session begins only when you press Start / Pause (it no longer counts down, and announces completion, on its own after every restart); Start after a completed session starts a new one; Reset stops the timer; retained modules/widget-pomodoro/state reports ready, running, paused or completed. v2.0.1: Sharper session progress pill and verified registry update flow."
 
 maturity = "stable"
 

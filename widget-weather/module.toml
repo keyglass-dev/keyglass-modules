@@ -1,6 +1,6 @@
 id = "widget-weather"
 name = "Weather Widget"
-version = "2.0.0"
+version = "2.0.1"
 description = "Classic v1-style weather tile with city, local time, sunrise/sunset/AQI, temperature, condition icon, and 3-hour forecast"
 author = "Keyglass"
 category = "widget"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-weather"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "v2.0.1: Removed the Optional Custom API Key setting, which nothing used. v2.0.0: Initial standalone Keyglass v2 release."
 
 maturity = "stable"
 
@@ -42,10 +42,3 @@ key = "celsius"
 label = "Use Celsius"
 kind = "boolean"
 default = false
-
-[[settings]]
-key = "api_key"
-label = "Optional Custom API Key"
-kind = "string"
-default = ""
-secret = true

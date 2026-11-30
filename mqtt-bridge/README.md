@@ -1,6 +1,6 @@
 # MQTT Buttons & Status (`mqtt-bridge`)
 
-**Maturity:** Alpha · **Runtime:** Lua, with host network access (no Python; works on any Mac or Windows PC running Keyglass)
+`v0.3.1` · **Maturity:** Alpha · **Runtime:** Lua, with host network access (no Python; works on any computer running Keyglass)
 
 Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state. The keyboard also appears in Home Assistant as a device with one `event` entity per button.
 
@@ -33,7 +33,7 @@ Turn any key on any layer into an MQTT button. Its keycap shows live MQTT state.
 | Broker Host / Port | — / 1883 | e.g. the Home Assistant Mosquitto add-on |
 | Username / Password | | Password is a secret setting (never exported in presets) |
 | Use TLS / Skip TLS Certificate Check | off / off | |
-| Node ID | `keyglass_<computer>` | Names this keyboard in topics and HA. Keep it stable |
+| Node ID | `keyglass` | Names this keyboard in topics and HA. Give each keyboard its own if you have several, and keep it stable |
 | Device Name in Home Assistant | `Keyglass` | |
 | Base Topic | `keyglass` | |
 | Home Assistant Discovery / Discovery Prefix | on / `homeassistant` | |

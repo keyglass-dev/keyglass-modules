@@ -1,9 +1,9 @@
 id = "streamdeck-bridge"
 name = "Stream Deck"
-version = "2.1.0"
-description = "Import Elgato .streamDeckPlugin / .sdPlugin packages or create live programmable Stream Deck buttons and bind them to ANY key on ANY QMK layer (Base, Fn, Gaming, Layer 3+) with live dynamic icons, titles, and multi-state toggles"
-author = "KeyGlass"
-license = "MIT"
+version = "2.2.0"
+description = "Import Elgato .streamDeckPlugin / .sdPlugin packages or create programmable Stream Deck buttons, and bind them to any key on any layer with live icons, titles, and multi-state toggles. Plugins run if they ship code for your OS (Elgato plugins target macOS and Windows)."
+author = "Keyglass"
+license = "MIT OR Apache-2.0"
 category = "host_service"
 tags = ["streamdeck", "sdplugin", "keys", "macros", "live-icons", "elgato"]
 depends = [{ role = "keys_renderer" }]
@@ -16,7 +16,7 @@ dynamic_actions = true
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/streamdeck-bridge"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "v2.1.0: Declares its buttons as bindable key actions itself (dynamic_actions), instead of Keyglass special-casing Stream Deck. Needs a Keyglass build with dynamic_actions support."
+changelog = "v2.2.0: Runs each plugin's code for the current OS (CodePathMac, CodePathWin, or CodePath) and reports the real platform to plugins; built-in Open URL, Launch App and Run Command buttons work on Windows and Linux too; finds Keyglass's Stream Deck folder through KEYGLASS_DATA_DIR and node on PATH (with an install hint when missing); plugins' global settings move into the module's data folder; plugin errors appear in the module log. v2.1.0: Declares its buttons as bindable key actions itself (dynamic_actions), instead of Keyglass special-casing Stream Deck. Needs a Keyglass build with dynamic_actions support."
 
 maturity = "beta"
 

@@ -1,6 +1,6 @@
 # Idle Pet Companion
 
-`v2.0.0` · **Optional Module** · **Beta** · Sandboxed Lua (runs on keyboard)
+`v2.0.1` · **Optional Module** · **Beta** · Sandboxed Lua (runs on keyboard)
 
 ![Idle Pet Companion animated preview](preview.gif)
 

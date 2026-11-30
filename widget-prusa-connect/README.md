@@ -1,16 +1,23 @@
 # Prusa Connect
 
-`v2.1.0` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
+`v2.1.1` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
 
 ![Prusa Connect preview](preview.png)
 
-Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while you hold the key you bind **Prusa Camera Glance** to
+Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while you hold the key you bind **Prusa Camera Glance** to.
+
+## Requirements
+
+- **Python 3** on the computer running Keyglass (the helper uses only the standard library).
+- A **Prusa Connect** API token (cloud, `https://connect.prusa3d.com`) or a **PrusaLink** API key (set **Prusa Connect / PrusaLink URL** to the printer's LAN address).
+- For an **RTSP camera** (e.g. Buddy3D `rtsp://…`): FFmpeg. Keyglass uses the FFmpeg it bundles when it has one; otherwise install FFmpeg on `PATH` (e.g. `brew install ffmpeg`, `winget install ffmpeg`). HTTP snapshot cameras don't need it.
+- **macOS:** reaching a printer on your LAN needs Local Network access for Keyglass (System Settings → Privacy & Security → Local Network). The tile shows "Local Network blocked" when macOS denies it.
 
 ## Settings
 
 - **Prusa Connect / PrusaLink URL** (`printer_url`, string)
 - **Printer UUID (for Prusa Connect Cloud)** (`printer_uuid`, string)
-- **API Token / Key** (`api_token`, string)
+- **API Token / Key** (`api_token`, string, secret: never exported in presets)
 - **Camera URL (Buddy3D rtsp://... or HTTP JPEG)** (`camera_url`, string)
 - **Show Live Video While Printing** (`video_while_printing`, select)
 - **Accent Color** (`accent`, color)

@@ -1,6 +1,6 @@
 id = "wow-key-faces"
 name = "WoW Key Faces"
-version = "0.1.0"
+version = "0.1.1"
 description = "Show your imported World of Warcraft spell and item icons on the keys they are already bound to"
 author = "Keyglass"
 category = "effect"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/wow-key-faces"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Import existing Myslot bindings as app-scoped, modifier-aware key faces."
+changelog = "v0.1.1: The standalone importer needs an explicit --target instead of writing a local module copy into a hard-coded folder; documents the Python and Pillow requirement. v0.1.0: Import existing Myslot bindings as app-scoped, modifier-aware key faces."
 
 maturity = "alpha"
 

@@ -13,15 +13,35 @@ local metrics = {
   net_up = "0 KB/s",
 }
 
+local connected = true
+
+local function set_connection(p)
+  -- Treat a missing or expired connection message as disconnected, like the core modules do.
+  connected = type(p) == "table" and p.connected ~= false
+end
+
 function on_init()
   local cur = bus.get("host/system/metrics")
   if type(cur) == "table" then metrics = cur end
+  local link = bus.get("host/connection")
+  if link ~= nil then set_connection(link) end
 end
 
 function on_event(topic, payload)
   if topic == "host/system/metrics" and type(payload) == "table" then
     metrics = payload
+  elseif topic == "host/connection" then
+    set_connection(payload)
   end
+end
+
+-- Without the computer there are no metrics to show; say so instead of freezing the last ones.
+local function draw_disconnected(ctx, sr, subtle)
+  ctx:clip(sr.x, sr.y, sr.w, sr.h)
+  local cx = sr.x + sr.w * 0.5
+  ctx:text(cx, sr.y + sr.h * 0.5 - 26, sr.w < 260 and "SYSTEM" or "SYSTEM LOAD", 16, subtle, "center")
+  ctx:text(cx, sr.y + sr.h * 0.5, sr.w < 260 and "Offline" or "Computer not connected", 20, { 1.0, 1.0, 1.0, 0.8 }, "center")
+  ctx:clear_clip()
 end
 
 function on_render(ctx, stage)
@@ -34,6 +54,10 @@ function on_render(ctx, stage)
   local hairline = { 1.0, 1.0, 1.0, 0.16 }
   local white = { 1.0, 1.0, 1.0, 0.98 }
   local subtle = { 0.72, 0.78, 0.86, 0.78 }
+  if not connected then
+    draw_disconnected(ctx, sr, subtle)
+    return
+  end
 
   local cpu_pct = tonumber(metrics.cpu_percent) or 0
   local gpu_pct = tonumber(metrics.gpu_percent) or 0

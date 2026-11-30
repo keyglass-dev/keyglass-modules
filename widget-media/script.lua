@@ -1,13 +1,36 @@
 -- Responsive Now Playing Widget (`widget-media`)
 -- Supports 1x (classic player), 2x, and 3x (widescreen untruncated track + wide visualizer + scrubber).
 
-local media = { title = "Nothing Playing", artist = "Connect host media", playing = false, length_sec = 1, position_sec = 0 }
+local IDLE = { title = "Nothing Playing", artist = "Connect host media", playing = false, length_sec = 1, position_sec = 0 }
+local OFFLINE = { title = "Nothing Playing", artist = "Computer not connected", playing = false, length_sec = 1, position_sec = 0 }
+local media = IDLE
+local now_playing = nil
+local connected = true
 local anim = 0
+
+local function refresh()
+  if not connected then
+    media = OFFLINE -- don't keep animating a track the computer can no longer report
+  else
+    media = now_playing or IDLE
+  end
+end
+
+function on_init()
+  local cur = bus.get("host/media/now_playing")
+  if type(cur) == "table" then now_playing = cur end
+  local link = bus.get("host/connection")
+  if link ~= nil then connected = type(link) == "table" and link.connected ~= false end
+  refresh()
+end
 
 function on_event(topic, payload)
   if topic == "host/media/now_playing" and type(payload) == "table" then
-    media = payload
+    now_playing = payload
+  elseif topic == "host/connection" then
+    connected = type(payload) == "table" and payload.connected ~= false
   end
+  refresh()
 end
 
 function on_update(dt)

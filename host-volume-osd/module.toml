@@ -1,7 +1,7 @@
 id = "host-volume-osd"
 name = "System Volume HUD"
-version = "3.0.0"
-description = "Shows a live volume & mute meter pill on the keyboard whenever macOS or Windows system volume changes (pure Lua, zero Python required)"
+version = "3.0.1"
+description = "Shows a live volume & mute meter pill on the keyboard whenever macOS or Windows system volume changes (pure Lua, no Python). Linux computers do not report volume yet."
 author = "Keyglass"
 category = "effect"
 tags = ["audio", "volume", "osd", "toast", "macos", "windows"]
@@ -15,7 +15,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/host-volume-osd"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "3.0.0: Converted to a pure sandboxed Lua module subscribing to native host/audio/volume (zero Python dependency on macOS and Windows)."
+changelog = "v3.0.1: README matches the module (pure Lua, macOS and Windows; Linux has no volume source yet). v3.0.0: Converted to a pure sandboxed Lua module subscribing to native host/audio/volume (zero Python dependency on macOS and Windows)."
 
 maturity = "stable"
 

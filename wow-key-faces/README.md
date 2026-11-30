@@ -1,6 +1,8 @@
 # WoW Key Faces
 
-Import your World of Warcraft action bars from a Myslot export. KeyGlass puts spell and item icons on the keys you already use. Holding Shift, Ctrl, or Alt selects the matching bindings; switching to another app brings back your normal key faces. Nothing is written to WoW and no game input is sent.
+`v0.1.1` · **Optional Module** · **Alpha** · Sandboxed Lua (runs on keyboard) + host importer (`host/binding_import.py`)
+
+Import your World of Warcraft action bars from a Myslot export. Keyglass puts spell and item icons on the keys you already use. Holding Shift, Ctrl, or Alt selects the matching bindings; switching to another app brings back your normal key faces. Nothing is written to WoW and no game input is sent.
 
 ## Import a layout
 
@@ -17,9 +19,16 @@ fluxctl modules enable wow-key-faces
 fluxctl keyboard sync
 ```
 
-The host importer uses Python with Pillow (`python3 -m pip install -r host/requirements.txt` in your module runtime environment).
+## Requirements
 
-The importer installs the local module and downloads its icons once, using the WoW version in the export to select the icon catalog. It centers the art on each key with a rounded edge that fades between about 50% and 70% of a standard key's width. Missing icons fall back to text. The loaded module does not make network requests. Import again and sync if you change your bindings in WoW. Use `--target /path/to/modules/wow-key-faces` to prepare a separate installation or an offline preview.
+- **Python 3** with **Pillow** for the importer, in the Python Keyglass runs (`python3` on `PATH`): `python3 -m pip install -r host/requirements.txt`. The import reports when Pillow is missing.
+- Internet access during import, to fetch spell and item art.
+
+After import, faces show while the computer is connected (WoW focus comes from it), including on the keyboard itself once synced.
+
+## How import works
+
+The importer writes the layout and icons into the installed module's `data/` folder, which is kept across module updates. It downloads icons once, using the WoW version in the export to select the icon catalog. It centers the art on each key with a rounded edge that fades between about 50% and 70% of a standard key's width. Missing icons fall back to text. The loaded module does not make network requests. Import again and sync if you change your bindings in WoW. Running `host/import_myslot.py` directly needs `--target /path/to/wow-key-faces` and is only for preparing a separate folder, such as the isolated preview below.
 
 This first version supports spells and items on the default action bars, with the main bar on page one. Addon-specific bindings, macros, form or stance paging, and live cooldowns aren't interpreted. A hand-edited layout UI is a separate follow-up.
 
