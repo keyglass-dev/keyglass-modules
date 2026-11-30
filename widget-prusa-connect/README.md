@@ -1,10 +1,10 @@
 # Prusa Connect
 
-`v2.0.0` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
+`v2.1.0` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
 
 ![Prusa Connect preview](preview.png)
 
-Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while holding a key
+Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while you hold the key you bind **Prusa Camera Glance** to
 
 ## Settings
 
@@ -12,8 +12,6 @@ Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot a
 - **Printer UUID (for Prusa Connect Cloud)** (`printer_uuid`, string)
 - **API Token / Key** (`api_token`, string)
 - **Camera URL (Buddy3D rtsp://... or HTTP JPEG)** (`camera_url`, string)
-- **Enable Hold-to-Peek Camera Key** (`peek_key_enabled`, boolean)
-- **Hold-to-Peek Camera Key** (`peek_key_index`, key)
 - **Show Live Video While Printing** (`video_while_printing`, select)
 - **Accent Color** (`accent`, color)
 - **Telemetry Poll Interval (sec)** (`poll_seconds`, number)

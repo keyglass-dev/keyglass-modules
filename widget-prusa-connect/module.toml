@@ -1,7 +1,7 @@
 id = "widget-prusa-connect"
 name = "Prusa Connect"
-version = "2.0.0"
-description = "Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while holding a key"
+version = "2.1.0"
+description = "Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while you hold the key you bind its Camera Glance action to"
 author = "Keyglass"
 category = "widget"
 tags = ["3d-printer", "prusa", "camera", "telemetry", "rtsp", "top-bar"]
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-prusa-connect"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "Initial standalone Keyglass v2 release."
+changelog = "Camera Glance only opens from the key you bind its action to in your keymap; the separate hold-to-peek key setting, which watched a physical key behind the keymap, is gone."
 
 maturity = "beta"
 
@@ -28,7 +28,7 @@ script = "script.lua"
 host = "host/prusa_poller.py"
 
 [channels]
-subscribes = ["modules/prusa-connect/#", "modules/streams/prusa-cam", "input/keys/event", "keyboard/resolved_keys", "system/actions"]
+subscribes = ["modules/prusa-connect/#", "modules/streams/prusa-cam"]
 publishes = ["modules/prusa-connect/peek", "modules/prusa-connect/status"]
 
 [[settings]]
@@ -55,20 +55,6 @@ key = "camera_url"
 label = "Camera URL (Buddy3D rtsp://... or HTTP JPEG)"
 kind = "string"
 default = ""
-
-[[settings]]
-key = "peek_key_enabled"
-label = "Enable Hold-to-Peek Camera Key"
-kind = "boolean"
-default = false
-
-[[settings]]
-key = "peek_key_index"
-label = "Hold-to-Peek Camera Key"
-kind = "key"
-default = 13
-min = 0
-max = 84
 
 [[settings]]
 key = "video_while_printing"

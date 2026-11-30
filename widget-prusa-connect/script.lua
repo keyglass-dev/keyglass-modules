@@ -23,42 +23,6 @@ local peeking = false
 local anim_t = 0.0
 local stream_live = false
 local last_printer_state = ""
-local bound_in_vial = false
-local glance_keycode = nil
-
-local function check_bound_in_vial(rk)
-  if not glance_keycode or type(rk) ~= "table" or type(rk.keys) ~= "table" then
-    return false
-  end
-  for _, e in ipairs(rk.keys) do
-    if type(e) == "table" and math.floor(tonumber(e.keycode) or 0) == glance_keycode then
-      return true
-    end
-  end
-  return false
-end
-
-local function update_glance_keycode(sa)
-  glance_keycode = nil
-  if type(sa) ~= "table" or type(sa.slots) ~= "table" then return end
-  for _, a in pairs(sa.slots) do
-    if type(a) == "table" and (a.action_id == "widget-prusa-connect.camera_glance" or a.action_id == "widget-prusa-connect:camera_glance") then
-      glance_keycode = math.floor(tonumber(a.keycode) or 0)
-      break
-    end
-  end
-end
-
-local function configured_peek_key()
-  local cfg = module.config()
-  if cfg.peek_key_enabled == false then
-    return nil
-  end
-  local k = tonumber(cfg.peek_key_index)
-  if k == nil then return 13 end
-  if k < 0 or k > 84 then return nil end
-  return math.floor(k)
-end
 
 local function is_printing()
   local st = string.upper(tostring(status.state or ""))
@@ -88,36 +52,6 @@ local function fmt_eta(mins)
   return string.format("%dm", rem)
 end
 
-local function publish_peek_key()
-  -- If the user bound `Prusa Camera Glance` in QMK/Vialite, `keys-keymap` automatically paints
-  -- `prusa-cam.png` on whichever key & layer it's bound to — never paint a duplicate key-13 icon!
-  if bound_in_vial then
-    bus.publish("keys/providers/prusa-peek", nil, true)
-    return
-  end
-  local pk = configured_peek_key()
-  if not pk then
-    bus.publish("keys/providers/prusa-peek", nil, true)
-    return
-  end
-  local col = tostring(module.config().accent or "#fa6831")
-  local icon_path = "module://widget-prusa-connect/prusa-cam.png"
-  bus.publish("keys/providers/prusa-peek", {
-    priority = 36,
-    mode = "replace",
-    rules = {
-      {
-        key = pk,
-        label = icon_path and "" or "PRT",
-        image = icon_path,
-        color = col,
-        bg = peeking and "#4a1c0b" or nil,
-        border = col,
-      },
-    },
-  }, true)
-end
-
 function on_init()
   local s = bus.get("modules/prusa-connect/status")
   if type(s) == "table" then
@@ -128,26 +62,10 @@ function on_init()
   if type(st) == "table" and st.active == true then
     stream_live = true
   end
-  update_glance_keycode(bus.get("system/actions"))
-  bound_in_vial = check_bound_in_vial(bus.get("keyboard/resolved_keys"))
-  publish_peek_key()
 end
 
 function on_event(topic, payload)
-  if topic == "system/actions" and type(payload) == "table" then
-    update_glance_keycode(payload)
-    local next_b = check_bound_in_vial(bus.get("keyboard/resolved_keys"))
-    if next_b ~= bound_in_vial then
-      bound_in_vial = next_b
-      publish_peek_key()
-    end
-  elseif topic == "keyboard/resolved_keys" and type(payload) == "table" then
-    local next_b = check_bound_in_vial(payload)
-    if next_b ~= bound_in_vial then
-      bound_in_vial = next_b
-      publish_peek_key()
-    end
-  elseif topic == "modules/prusa-connect/status" and type(payload) == "table" then
+  if topic == "modules/prusa-connect/status" and type(payload) == "table" then
     local next_state = string.upper(tostring(payload.state or ""))
     if last_printer_state == "PRINTING" and (next_state == "FINISHED" or next_state == "IDLE" or next_state == "READY") then
       local job = tostring(payload.job_name or status.job_name or "Print")
@@ -175,22 +93,7 @@ function on_event(topic, payload)
     stream_live = (type(payload) == "table" and payload.active == true)
   elseif topic == "modules/prusa-connect/peek" and type(payload) == "table" then
     local next_p = (payload.active == true)
-    if next_p ~= peeking then
-      peeking = next_p
-      publish_peek_key()
-    end
-  elseif topic == "input/keys/event" and type(payload) == "table" then
-    local pk = configured_peek_key()
-    local ki = tonumber(payload.key_index)
-    if ki == nil then ki = tonumber(payload.key) end
-    if pk and ki == pk then
-      local next_p = (payload.kind == "press") or (payload.pressed == true)
-      if next_p ~= peeking then
-        peeking = next_p
-        bus.publish("modules/prusa-connect/peek", { active = peeking }, true)
-        publish_peek_key()
-      end
-    end
+    peeking = next_p
   end
 end
 
@@ -280,8 +183,6 @@ function on_render(ctx, stage)
     if stream_live then
       ctx:circle(r.x + r.w - 76, r.y + 24, 5, { 1.0, 0.25, 0.28, 1.0 })
       ctx:text(r.x + r.w - 20, r.y + 15, "LIVE", 15, { 1.0, 0.45, 0.45, 0.95 }, "right")
-    elseif configured_peek_key() ~= nil then
-      ctx:text(r.x + r.w - 20, r.y + 15, "HOLD CAM", 14, { 0.72, 0.80, 0.92, 0.65 }, "right")
     end
 
     local bar_x = r.x + pad_x
