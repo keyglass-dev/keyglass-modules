@@ -1,0 +1,84 @@
+id = "game-doom"
+name = "DOOM (Keyboard Edition)"
+version = "1.0.0"
+description = "Playable 3D DOOM-style FPS running 100% locally on the keyboard (pure sandboxed Lua 5.4 raycaster, zero computer required)"
+author = "Keyglass"
+license = "MIT OR Apache-2.0"
+category = "companion"
+tags = ["game", "doom", "fps", "3d", "raycaster", "offline", "standalone", "fun"]
+stages = ["under_key", "world_overlay", "tile"]
+host_requirement = "none"
+slot_capable = true
+stackable = true
+maturity = "beta"
+
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/game-doom"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+changelog = "v1.0.0: Initial standalone release — 100% keyboard-local 60 FPS 3D GLSL raycaster (E1M1 Hangar + E1M2 Nuclear Plant), Imps/Troopers/Cacodemons, Pistol/Shotgun/Chaingun, classic Doomguy status bar + automap, works unplugged on USB power."
+
+[entrypoints]
+script = "script.lua"
+
+[top_bar]
+supported_spans = [1.0, 2.0]
+default_span = 1.0
+singleton = true
+
+[channels]
+subscribes = [
+  "input/keys/event",
+  "modules/game-doom/toggle",
+]
+publishes = [
+  "keys/providers/game-doom",
+  "modules/game-doom/status",
+]
+
+[[actions]]
+id = "toggle"
+label = "Play / Exit DOOM"
+short_label = "DOOM"
+icon = "sparkle"
+accent = "#ef4444"
+mode = "tap"
+topic = "modules/game-doom/toggle"
+payload = { action = "toggle" }
+
+[[actions]]
+id = "restart"
+label = "Restart DOOM Level"
+short_label = "Reset"
+icon = "refresh"
+accent = "#f59e0b"
+mode = "tap"
+topic = "modules/game-doom/toggle"
+payload = { action = "restart" }
+
+[[settings]]
+key = "chord_launch"
+label = "Allow Esc + Enter Chord to Start/Exit (Works Offline)"
+kind = "boolean"
+default = true
+
+[[settings]]
+key = "show_controls_on_keys"
+label = "Highlight Control Legends on Keycaps While Playing"
+kind = "boolean"
+default = true
+
+[[settings]]
+key = "turn_sensitivity"
+label = "Turn Speed"
+kind = "number"
+min = 0.5
+max = 2.5
+step = 0.1
+default = 1.2
+
+[[settings]]
+key = "difficulty"
+label = "Difficulty"
+kind = "select"
+options = ["im_too_young_to_die", "hurt_me_plenty", "ultra_violence"]
+default = "hurt_me_plenty"
