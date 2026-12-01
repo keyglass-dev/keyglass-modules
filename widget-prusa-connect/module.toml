@@ -58,12 +58,12 @@ default = ""
 
 [[settings]]
 key = "video_while_printing"
-label = "Live Camera While Printing"
-description = "Choose Top-bar tile to keep the RTSP live stream in this widget throughout a print. Requires a printer API token/key and an RTSP Camera URL."
+label = "Show the live camera while printing"
+description = "Where the camera appears on the keyboard during a print. Needs the API token/key and an RTSP camera URL above."
 kind = "select"
 default = "off"
 options = ["off", "tile", "popup", "background"]
-option_labels = { off = "Off (Camera Glance only)", tile = "Top-bar tile", popup = "Centered overlay", background = "Full-screen background" }
+option_labels = { off = "Only while holding Camera Glance", tile = "In this widget's top-bar tile", popup = "Centered over the keys", background = "As the whole keyboard background" }
 
 [[settings]]
 key = "accent"
