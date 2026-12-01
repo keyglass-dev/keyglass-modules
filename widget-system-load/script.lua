@@ -13,25 +13,31 @@ local metrics = {
   net_up = "0 KB/s",
 }
 
-local connected = true
+local connected = false
 
-local function set_connection(p)
-  -- Treat a missing or expired connection message as disconnected, like the core modules do.
-  connected = type(p) == "table" and p.connected ~= false
+local function legacy_host_connection(p)
+  return type(p) == "table" and p.connected == true
+end
+
+function on_host_connection_changed(value)
+  connected = value
 end
 
 function on_init()
   local cur = bus.get("host/system/metrics")
   if type(cur) == "table" then metrics = cur end
-  local link = bus.get("host/connection")
-  if link ~= nil then set_connection(link) end
+  if host and host.is_connected then
+    connected = host.is_connected()
+  else
+    connected = legacy_host_connection(bus.get("host/connection"))
+  end
 end
 
 function on_event(topic, payload)
   if topic == "host/system/metrics" and type(payload) == "table" then
     metrics = payload
-  elseif topic == "host/connection" then
-    set_connection(payload)
+  elseif topic == "host/connection" and not (host and host.is_connected) then
+    on_host_connection_changed(legacy_host_connection(payload))
   end
 end
 

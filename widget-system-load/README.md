@@ -1,10 +1,10 @@
 # System Load Widget
 
-`v2.0.1` · **Optional Module** · Sandboxed Lua (runs on keyboard)
+`v2.0.2` · **Optional Module** · Sandboxed Lua (runs on keyboard)
 
 ![System Load Widget preview](preview.png)
 
-CPU, RAM, GPU, and network telemetry from your computer, with a clear offline state when the computer disconnects. Keyglass on the computer publishes the readings on `host/system/metrics`.
+CPU, RAM, GPU, and network telemetry from your computer, with a clear offline state when the computer disconnects or is unavailable at startup. Keyglass on the computer publishes the readings on `host/system/metrics`.
 
 ## Settings
 

@@ -1,6 +1,6 @@
 id = "widget-prusa-connect"
 name = "Prusa Connect"
-version = "2.1.1"
+version = "2.1.2"
 description = "Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot and opens a live camera glance overlay while you hold the key you bind its Camera Glance action to"
 author = "Keyglass"
 category = "widget"
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-prusa-connect"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "v2.1.1: The LIVE indicator animates again; print-complete and attention toasts show the job and printer name; Camera Glance reacts to its key immediately (the helper follows the peek topic instead of polling it); snapshots resolve as media:// on both the computer and the keyboard; uses the FFmpeg bundled with Keyglass (or FFmpeg on PATH) for RTSP cameras and says what to install when it is missing; FFmpeg can no longer stall on a full error pipe. v2.1.0: Camera Glance only opens from the key you bind its action to in your keymap; the separate hold-to-peek key setting, which watched a physical key behind the keymap, is gone."
+changelog = "v2.1.2: Show when the computer disconnects and make the automatic live camera placement easy to select; use the same print-state decision for starting RTSP and showing it. v2.1.1: The LIVE indicator animates again; print-complete and attention toasts show the job and printer name; Camera Glance reacts to its key immediately (the helper follows the peek topic instead of polling it); snapshots resolve as media:// on both the computer and the keyboard; uses the FFmpeg bundled with Keyglass (or FFmpeg on PATH) for RTSP cameras and says what to install when it is missing; FFmpeg can no longer stall on a full error pipe. v2.1.0: Camera Glance only opens from the key you bind its action to in your keymap; the separate hold-to-peek key setting, which watched a physical key behind the keymap, is gone."
 
 maturity = "beta"
 
@@ -28,7 +28,7 @@ script = "script.lua"
 host = "host/prusa_poller.py"
 
 [channels]
-subscribes = ["modules/prusa-connect/#", "modules/streams/prusa-cam"]
+subscribes = ["modules/prusa-connect/#", "modules/streams/prusa-cam", "host/connection"]
 publishes = ["modules/prusa-connect/peek", "modules/prusa-connect/status"]
 
 [[settings]]
@@ -58,10 +58,12 @@ default = ""
 
 [[settings]]
 key = "video_while_printing"
-label = "Show Live Video While Printing"
+label = "Live Camera While Printing"
+description = "Choose Top-bar tile to keep the RTSP live stream in this widget throughout a print. Requires a printer API token/key and an RTSP Camera URL."
 kind = "select"
 default = "off"
 options = ["off", "tile", "popup", "background"]
+option_labels = { off = "Off (Camera Glance only)", tile = "Top-bar tile", popup = "Centered overlay", background = "Full-screen background" }
 
 [[settings]]
 key = "accent"

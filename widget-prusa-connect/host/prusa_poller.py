@@ -34,6 +34,7 @@ CFG = json.loads(os.environ.get("KEYGLASS_CONFIG_JSON", "{}") or "{}")
 # HTTPS listener (if used) does too, so certificate checks are off for these requests.
 SSL_CTX = ssl._create_unverified_context()
 PEEK_TOPIC = "modules/prusa-connect/peek"
+PRINTING_STATES = {"PRINTING", "BUSY", "ATTENTION", "PAUSED"}
 CAM_MEDIA_NAME = "prusa_cam_live.jpg"
 CAM_MEDIA_REF = f"media://{CAM_MEDIA_NAME}"  # resolves on the computer and on the keyboard
 CAM_LOCAL_PATH = os.path.join(tempfile.gettempdir(), "keyglass-prusa-connect", CAM_MEDIA_NAME)
@@ -457,7 +458,7 @@ def main():
         now = time.monotonic()
         peeking = peek.active
 
-        if not api_token and not custom_cam:
+        if not api_token:
             if now - last_tel >= 10.0:
                 last_tel = now
                 bus_post(
@@ -477,13 +478,15 @@ def main():
                             "job_name": "Add API token in Studio",
                             "camera_path": "",
                             "camera_kb_path": "/home/root/keyglass/media/prusa_cam_live.jpg",
-                            "camera_mode": "none",
+                            "camera_mode": "live" if custom_cam else "none",
+                            "camera_image": CAM_MEDIA_REF if custom_cam and os.path.isfile(CAM_LOCAL_PATH) else "",
                         },
                     },
                 )
-            peek.changed.wait(timeout=1.0)
-            peek.changed.clear()
-            continue
+            if not custom_cam:
+                peek.changed.wait(timeout=1.0)
+                peek.changed.clear()
+                continue
 
         if api_token and (now - last_tel >= poll_sec):
             last_tel = now
@@ -494,7 +497,8 @@ def main():
                 default_headers = tel.pop("cam_headers", {})
                 cam_url = custom_cam or default_cam
                 cam_headers = {} if custom_cam else default_headers
-                printer_active = tel.get("state") in ("PRINTING", "BUSY", "ATTENTION", "PAUSED")
+                printer_active = tel.get("state") in PRINTING_STATES
+                tel["printing"] = printer_active
                 # If no live camera URL is set yet, upload the active print's thumbnail once.
                 if not cam_url and thumb_url and thumb_url != last_thumb_uploaded:
                     if fetch_and_upload_snapshot(thumb_url, default_headers, is_live_cam=False):
@@ -552,7 +556,8 @@ def main():
                     },
                 )
 
-        # Live 20 FPS RTSP stream while printing or peeking; periodic snapshots for HTTP cameras
+        # Supply RTSP during an active print; the widget chooses where (or whether) to display
+        # it using its own settings, including per-profile overrides. HTTP cameras supply snapshots.
         if cam_url and cam_url.lower().startswith("rtsp://"):
             if printer_active or peeking or not api_token:
                 rtsp_grabber.ensure_running(cam_url)

@@ -1,6 +1,6 @@
 # Prusa Connect
 
-`v2.1.1` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
+`v2.1.2` · **Optional Module** · **Beta** · Host Helper (`host/prusa_poller.py`)
 
 ![Prusa Connect preview](preview.png)
 
@@ -19,7 +19,7 @@ Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot a
 - **Printer UUID (for Prusa Connect Cloud)** (`printer_uuid`, string)
 - **API Token / Key** (`api_token`, string, secret: never exported in presets)
 - **Camera URL (Buddy3D rtsp://... or HTTP JPEG)** (`camera_url`, string)
-- **Show Live Video While Printing** (`video_while_printing`, select)
+- **Live Camera While Printing** (`video_while_printing`, select): choose **Top-bar tile** (`tile`) to keep the RTSP video in the Prusa widget throughout a print. Other choices are **Off (Camera Glance only)**, **Centered overlay**, and **Full-screen background**. Set the printer API token/key and an RTSP Camera URL, then sync the changes to your keyboard. HTTP cameras provide snapshots, not live video.
 - **Accent Color** (`accent`, color)
 - **Telemetry Poll Interval (sec)** (`poll_seconds`, number)
 
@@ -27,9 +27,11 @@ Shows live 3D printer telemetry (nozzle, bed, progress, ETA) in a top-bar slot a
 
 Bind any of these actions to a physical key in **Keyglass Studio → QMK Keymap → Module Actions**:
 
-- **Prusa Camera Glance** (`camera_glance`, hold)
+- **Prusa Camera Glance** (`camera_glance`, hold): image-only key face; opens the larger camera view while held.
 - **Show Camera Preview** (`peek_on`, tap)
 - **Hide Camera Preview** (`peek_off`, tap)
+
+The widget says **Computer not connected** when Keyglass on the computer is unavailable. Camera actions are then dimmed with a crossed-out monitor by the built-in Keys Renderer (2.3.3 or newer).
 
 ## Runtime & Permissions
 

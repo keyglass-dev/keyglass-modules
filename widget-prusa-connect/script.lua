@@ -4,7 +4,7 @@
 -- (`off` | `tile` | `popup` | `background`), a hardware H.264 popup via `ctx:stream_rect(...)`,
 -- and `ui/toast` print-completion alerts.
 
-local status = {
+local initial_status = {
   state = "OFFLINE",
   name = "Prusa",
   progress = 0,
@@ -20,6 +20,8 @@ local status = {
   camera_frames = 0,
 }
 
+local status = initial_status
+local computer_connected = false
 local peeking = false
 local anim_t = 0.0
 local snapshot_image = nil -- resolved `media://` camera snapshot or print thumbnail
@@ -28,11 +30,13 @@ local stream_live = false
 local last_printer_state = ""
 
 local function is_printing()
+  if type(status.printing) == "boolean" then return status.printing end
   local st = string.upper(tostring(status.state or ""))
-  return st == "PRINTING" or st == "PAUSED" or st == "ATTENTION"
+  return st == "PRINTING" or st == "BUSY" or st == "PAUSED" or st == "ATTENTION"
 end
 
 local function active_video_mode()
+  if not computer_connected then return "off" end
   -- Explicit hold-to-peek ALWAYS opens the sleek centered popup card!
   if peeking then
     return "popup"
@@ -68,7 +72,28 @@ local function fmt_eta(mins)
   return string.format("%dm", rem)
 end
 
+local function legacy_host_connection(p)
+  return type(p) == "table" and p.connected == true
+end
+
+function on_host_connection_changed(connected)
+  computer_connected = connected
+  if not connected then
+    peeking = false
+    stream_live = false
+    status = initial_status
+    snapshot_image = nil
+    last_printer_state = ""
+  end
+end
+
 function on_init()
+  if host and host.is_connected then
+    computer_connected = host.is_connected()
+  else
+    computer_connected = legacy_host_connection(bus.get("host/connection"))
+  end
+  if not computer_connected then return end
   local s = bus.get("modules/prusa-connect/status")
   if type(s) == "table" then
     status = s
@@ -84,7 +109,20 @@ function on_init()
 end
 
 function on_event(topic, payload)
-  if topic == "modules/prusa-connect/status" and type(payload) == "table" then
+  if topic == "host/connection" then
+    if not (host and host.is_connected) then
+      on_host_connection_changed(legacy_host_connection(payload))
+    end
+    return
+  end
+  if not computer_connected then return end
+  if topic == "modules/prusa-connect/status" then
+    if type(payload) ~= "table" then
+      status = initial_status
+      last_printer_state = ""
+      snapshot_image = nil
+      return
+    end
     local next_state = string.upper(tostring(payload.state or ""))
     if last_printer_state == "PRINTING" and (next_state == "FINISHED" or next_state == "IDLE" or next_state == "READY") then
       local job = tostring(payload.job_name or status.job_name or "Print")
@@ -111,12 +149,13 @@ function on_event(topic, payload)
     resolve_snapshot()
   elseif topic == "modules/streams/prusa-cam" then
     stream_live = (type(payload) == "table" and payload.active == true)
-  elseif topic == "modules/prusa-connect/peek" and type(payload) == "table" then
-    peeking = (payload.active == true)
+  elseif topic == "modules/prusa-connect/peek" then
+    peeking = type(payload) == "table" and payload.active == true
   end
 end
 
 function on_update(dt)
+  if not computer_connected then return end
   anim_t = anim_t + dt
   -- The first snapshot can land after the status that names it; look again once a second.
   if snapshot_image == nil and #tostring(status.camera_image or "") > 0 then
@@ -140,6 +179,14 @@ function on_render(ctx, stage)
   elseif stage == "tile" then
     local r = module.slot_rect()
     if not r then return end
+    if not computer_connected then
+      local x, y = r.x + r.w * 0.5, r.y + r.h * 0.5
+      ctx:clip(r.x, r.y, r.w, r.h)
+      ctx:text(x, y - 26, "PRUSA CONNECT", 16, orange, "center")
+      ctx:text(x, y, "Computer not connected", r.w < 260 and 15 or 20, { 1, 1, 1, 0.8 }, "center")
+      ctx:clear_clip()
+      return
+    end
 
     local st = string.upper(tostring(status.state or "OFFLINE"))
     local prog = math.max(0, math.min(100, tonumber(status.progress) or 0))
@@ -163,7 +210,7 @@ function on_render(ctx, stage)
     -- Optional live camera directly inside the top-bar tile slot while printing!
     -- Compact telemetry header sits cleanly at the top, and video occupies the upper/middle
     -- viewing sweet-spot (keeping clear of the bottom bezel shadow).
-    if vmode == "tile" and not peeking and stream_live and ctx.stream_rect then
+    if vmode == "tile" and stream_live and ctx.stream_rect then
       local pulse = (math.floor(anim_t * 3.0) % 2 == 0) and 1.0 or 0.45
       ctx:circle(r.x + 18, r.y + 20, 5, { 1.0, 0.25, 0.28, pulse })
       ctx:text(
@@ -184,7 +231,10 @@ function on_render(ctx, stage)
           "right"
         )
       end
-      local vx, vy, vw, vh = r.x + 12, r.y + 34, r.w - 24, math.max(60, r.h - 62)
+      -- The helper sends 16:9. Fit it inside the tile even at twice the normal width.
+      local vw = math.min(r.w - 24, (r.h - 62) * 16 / 9)
+      local vh = vw * 9 / 16
+      local vx, vy = r.x + (r.w - vw) * 0.5, r.y + 34
       ctx:round_rect(vx - 1, vy - 1, vw + 2, vh + 2, 10, { 0.05, 0.07, 0.11, 0.9 }, 1.2, orange)
       ctx:stream_rect(vx, vy, vw, vh, "prusa-cam", 10)
       return
