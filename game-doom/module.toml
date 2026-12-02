@@ -1,0 +1,65 @@
+id = "game-doom"
+name = "DOOM (Real 1993 Engine)"
+version = "1.0.0"
+description = "The genuine 1993 id Software DOOM C engine (doomgeneric + Freedoom Phase 1 WAD, or drop in your own DOOM1.WAD) running 100% locally on the Flux keyboard — works unplugged on USB power"
+author = "Keyglass"
+license = "GPL-2.0-only"
+category = "companion"
+tags = ["game", "doom", "fps", "retro", "offline", "standalone", "native"]
+stages = ["under_key", "tile"]
+host_requirement = "none"
+slot_capable = true
+stackable = true
+maturity = "beta"
+
+homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/game-doom"
+repository = "https://github.com/keyglass-dev/keyglass-modules"
+support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
+changelog = "v1.0.0: Genuine 1993 id Software DOOM engine (doomgeneric ARM64) + Freedoom Phase 1 WAD (all 4 episodes / 36 maps), 100% keyboard-local over KGFB framebuffer protocol, works completely unplugged on USB power."
+
+[entrypoints]
+script = "script.lua"
+keyboard_bin = "bin/doomgeneric-aarch64"
+
+[top_bar]
+supported_spans = [1.0, 2.0]
+default_span = 1.0
+singleton = true
+
+[channels]
+subscribes = [
+  "modules/game-doom/toggle",
+  "modules/game-doom/keyboard_app_exited",
+]
+publishes = [
+  "keys/providers/game-doom",
+  "modules/game-doom/status",
+]
+
+[[actions]]
+id = "toggle"
+label = "Play / Exit DOOM"
+short_label = "DOOM"
+icon = "sparkle"
+accent = "#ef4444"
+mode = "tap"
+topic = "modules/game-doom/toggle"
+payload = { action = "toggle" }
+
+[[settings]]
+key = "wad_file"
+label = "IWAD File (freedoom1.wad, or drop your own DOOM1.WAD / DOOM.WAD)"
+kind = "string"
+default = "freedoom1.wad"
+
+[[settings]]
+key = "show_controls_on_keys"
+label = "Show Control Hints on Keycaps While Playing"
+kind = "boolean"
+default = true
+
+[[settings]]
+key = "auto_warp_e1m1"
+label = "Jump Straight into E1M1 (Skip Title Menu)"
+kind = "boolean"
+default = false
