@@ -1,7 +1,7 @@
 id = "widget-media"
 name = "Now Playing Widget"
-version = "2.0.1"
-description = "Displays live host media track, artist, animated equalizer, and playback progress"
+version = "2.1.5"
+description = "Displays live host media track, artist, and playback progress"
 author = "Keyglass"
 category = "widget"
 tags = ["media", "music", "now-playing", "top-bar"]
@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 homepage = "https://github.com/keyglass-dev/keyglass-modules/tree/main/widget-media"
 repository = "https://github.com/keyglass-dev/keyglass-modules"
 support_url = "https://github.com/keyglass-dev/keyglass-modules/issues"
-changelog = "v2.0.1: Shows the current track right after loading, and stops showing a playing track when the computer disconnects. v2.0.0: Initial standalone Keyglass v2 release."
+changelog = "v2.1.5: Shows album art, scrolls long titles and artists smoothly instead of cutting them off, suggests installing media-control on a Mac without it, and drops the equalizer bars. v2.0.1: Shows the current track right after loading, and stops showing a playing track when the computer disconnects. v2.0.0: Initial standalone Keyglass v2 release."
 
 maturity = "stable"
 
@@ -27,7 +27,7 @@ singleton = true
 script = "script.lua"
 
 [channels]
-subscribes = ["host/media/now_playing", "host/connection"]
+subscribes = ["host/media/now_playing", "host/media/source", "host/connection"]
 publishes = []
 
 [[settings]]
